@@ -1,5 +1,4 @@
 import 'package:sqflite/sqflite.dart';
-import 'package:intl/intl.dart';
 
 const expenses = [
   'Food',
@@ -11,7 +10,7 @@ const expenses = [
   'Other',
 ];
 const incomes = ['Salary', 'Freelance', 'Gift', 'Other'];
-String day(DateTime d) => DateFormat('yyyy-MM-dd', 'en').format(d);
+String day(DateTime d) => d.toIso8601String().substring(0, 10);
 String period(DateTime d) => day(d).substring(0, 7);
 int? cents(String text) {
   final s = text.trim();
