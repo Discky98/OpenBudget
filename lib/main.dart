@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'package:share_plus/share_plus.dart';
+import 'csv.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:sqflite/sqflite.dart';
@@ -354,6 +357,33 @@ class _BudgetState extends State<BudgetApp> {
       ),
       const SizedBox(height: 20),
       heading('Spending by category'),
+      if (m.rows.isNotEmpty)
+        Builder(
+          builder: (ctx) => OutlinedButton.icon(
+            icon: const Icon(Icons.ios_share),
+            label: const Text('Export month as CSV'),
+            onPressed: () async {
+              final box = ctx.findRenderObject() as RenderBox;
+              try {
+                await SharePlus.instance.share(
+                  ShareParams(
+                    files: [
+                      XFile.fromData(
+                        utf8.encode(csvFor(m, code)),
+                        mimeType: 'text/csv',
+                      ),
+                    ],
+                    fileNameOverrides: ['OpenBudget-$month.csv'],
+                    sharePositionOrigin:
+                        box.localToGlobal(Offset.zero) & box.size,
+                  ),
+                );
+              } catch (_) {
+                message('Could not open the share sheet.');
+              }
+            },
+          ),
+        ),
       if (total == 0) const Text('No expenses this month.'),
       for (final cat in ranked)
         Padding(
