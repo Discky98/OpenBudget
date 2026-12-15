@@ -62,7 +62,7 @@ class _BudgetState extends State<BudgetApp> {
   Map<String, int> limits = {};
   Map<String, String> prefs = {};
   String query = '', filter = 'All';
-  bool ready = false, hidden = false;
+  bool hasLimits = false, ready = false, hidden = false;
   String get code => prefs['currency'] ?? 'KES';
   String money(int n) => hidden
       ? '••••'
@@ -90,8 +90,13 @@ class _BudgetState extends State<BudgetApp> {
       final a = await widget.db.read(),
           l = await widget.db.limits(month),
           p = await widget.db.prefs();
+      final anyLimits = (await widget.db.db.query(
+        "limits",
+        limit: 1,
+      )).isNotEmpty;
       if (!mounted || token != generation) return;
       setState(() {
+        hasLimits = anyLimits;
         all = a;
         limits = l;
         prefs = p;
@@ -213,6 +218,53 @@ class _BudgetState extends State<BudgetApp> {
                                         '${l.key} · ${data.warning(l.key, l.value)}',
                                       ),
                                     ),
+                              if (page == 4) ...[
+                                const SizedBox(height: 20),
+                                DropdownButtonFormField<String>(
+                                  initialValue: code,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Currency',
+                                  ),
+                                  items: [
+                                    for (final cur in [
+                                      'KES',
+                                      'USD',
+                                      'EUR',
+                                      'GBP',
+                                      'UGX',
+                                      'TZS',
+                                      'ZAR',
+                                      'INR',
+                                      'CAD',
+                                      'AUD',
+                                    ])
+                                      DropdownMenuItem(
+                                        value: cur,
+                                        child: Text(cur),
+                                      ),
+                                  ],
+                                  onChanged: all.isEmpty && !hasLimits
+                                      ? (v) => reload(
+                                          () => widget.db.set('currency', v!),
+                                        )
+                                      : null,
+                                ),
+                                const Text(
+                                  'Choose a currency before entering transactions or limits. No exchange conversion is performed.',
+                                ),
+                                SwitchListTile(
+                                  title: const Text('Hide amounts'),
+                                  value: hidden,
+                                  onChanged: (v) => setState(() => hidden = v),
+                                ),
+                                const ListTile(
+                                  leading: Icon(Icons.offline_pin_outlined),
+                                  title: Text('Stored on this device'),
+                                  subtitle: Text(
+                                    'Works offline. No account or cloud sync. Exported CSV files include all amounts and notes, even when hidden.',
+                                  ),
+                                ),
+                              ],
                               if (page == 3) ...report(c),
                               if (page == 2) ...[
                                 const Text(
@@ -309,6 +361,10 @@ class _BudgetState extends State<BudgetApp> {
             NavigationDestination(
               icon: Icon(Icons.bar_chart),
               label: 'Reports',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.settings_outlined),
+              label: 'Settings',
             ),
           ],
         ),
@@ -473,23 +529,27 @@ class _BudgetState extends State<BudgetApp> {
                 ),
                 FilledButton(
                   onPressed: () {
-                    if (key.currentState!.validate())
+                    if (key.currentState!.validate()) {
                       Navigator.pop(ctx, cents(value));
+                    }
                   },
                   child: const Text('Save'),
                 ),
               ],
             ),
           );
-          if (n != null)
+          if (n != null) {
             await reload(() => widget.db.limit(target, cat, n == 0 ? null : n));
+          }
         },
       ),
     );
   }
 
   void move(int by) {
-    date = DateTime(date.year, date.month + by);
+    final next = DateTime(date.year, date.month + by);
+    if (next.year < 1900 || next.year > 2200) return;
+    date = next;
     reload();
   }
 
