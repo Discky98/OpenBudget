@@ -277,7 +277,7 @@ class _BudgetState extends State<BudgetApp> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    heading('Recent activity'),
+                                    Expanded(child: heading('Recent activity')),
                                     TextButton(
                                       onPressed: () => go(1),
                                       child: const Text('View all'),
