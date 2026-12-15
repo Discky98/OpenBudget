@@ -1,3 +1,4 @@
+import 'rates.dart';
 import 'style.dart';
 import 'dart:convert';
 import 'package:share_plus/share_plus.dart';
@@ -60,15 +61,19 @@ class _BudgetState extends State<BudgetApp> {
   Map<String, int> limits = {};
   Map<String, String> prefs = {};
   String query = '', filter = 'All';
-  bool hasLimits = false, ready = false, hidden = false;
+  Map<int, Entry> originals = {};
+  Map<String, (int, String)> caps = {};
+  Rates rates = initialRates;
+  bool updating = false;
+  bool ready = false, hidden = false;
   String get code => prefs['currency'] ?? 'KES';
   String money(int n) => hidden
       ? '••••'
       : NumberFormat.currency(
           locale: 'en_US',
           symbol: '$code ',
-          decimalDigits: 2,
-        ).format(n / 100);
+          decimalDigits: n != 0 && n.abs() < 10000 ? 6 : 2,
+        ).format(n / 1000000);
   String get month => period(date);
   Month get data => Month(all, month);
   void message(String s) => messenger.currentState
@@ -77,7 +82,36 @@ class _BudgetState extends State<BudgetApp> {
   @override
   void initState() {
     super.initState();
-    reload();
+    reload().then((_) {
+      if (mounted && widget.db.db.path != inMemoryDatabasePath) {
+        refresh();
+      }
+    });
+  }
+
+  Future<void> refresh({bool manual = false}) async {
+    if (updating) return;
+    setState(() => updating = true);
+    try {
+      final next = await Rates.fetch();
+      if (next.date.compareTo(rates.date) >= 0 && mounted) {
+        await reload(() => widget.db.set('rates', next.encode()));
+      }
+      if (manual && mounted) message('Using rates from ${rates.date}');
+    } catch (_) {
+      if (manual && mounted) message('Offline. Using rates from ${rates.date}');
+    } finally {
+      if (mounted) setState(() => updating = false);
+    }
+  }
+
+  Future<void> selectCurrency(BuildContext context) async {
+    final chosen = await showSearch<String?>(
+      context: context,
+      delegate: CurrencySearch(code),
+    );
+    if (chosen == null || chosen == code || !mounted) return;
+    await reload(() => widget.db.set('currency', chosen));
   }
 
   int generation = 0;
@@ -86,17 +120,30 @@ class _BudgetState extends State<BudgetApp> {
       await change?.call();
       final token = ++generation;
       final a = await widget.db.read(),
-          l = await widget.db.limits(month),
+          l = await widget.db.originalLimits(month),
           p = await widget.db.prefs();
-      final anyLimits = (await widget.db.db.query(
-        "limits",
-        limit: 1,
-      )).isNotEmpty;
+      final fx = Rates.cached(p['rates']);
+      final target = p['currency'] ?? 'KES';
       if (!mounted || token != generation) return;
       setState(() {
-        hasLimits = anyLimits;
-        all = a;
-        limits = l;
+        rates = fx;
+        originals = {for (final e in a) e.id!: e};
+        caps = l;
+        all = [
+          for (final e in a)
+            Entry(
+              fx.project(e.amount, e.currency, target),
+              e.category,
+              e.date,
+              e.note,
+              e.id,
+              target,
+            ),
+        ];
+        limits = {
+          for (final item in l.entries)
+            item.key: fx.project(item.value.$1, item.value.$2, target),
+        };
         prefs = p;
         ready = true;
       });
@@ -113,7 +160,14 @@ class _BudgetState extends State<BudgetApp> {
   Future<void> edit(BuildContext c, {Entry? entry, bool income = false}) async {
     final result = await Navigator.push<Entry>(
       c,
-      MaterialPageRoute(builder: (_) => Editor(entry, income, date, code)),
+      MaterialPageRoute(
+        builder: (_) => Editor(
+          originals[entry?.id],
+          income,
+          date,
+          originals[entry?.id]?.currency ?? code,
+        ),
+      ),
     );
     if (result == null || !mounted) return;
     if (result.amount == 0) {
@@ -209,37 +263,32 @@ class _BudgetState extends State<BudgetApp> {
                                     ),
                               if (page == 4) ...[
                                 const SizedBox(height: 20),
-                                DropdownButtonFormField<String>(
-                                  initialValue: code,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Currency',
+                                Card(
+                                  child: ListTile(
+                                    onTap: () => selectCurrency(c),
+                                    leading: const Icon(
+                                      Icons.currency_exchange,
+                                    ),
+                                    title: Text('$code · ${currencies[code]}'),
+                                    subtitle: const Text(
+                                      'Display and new entries',
+                                    ),
+                                    trailing: const Icon(Icons.chevron_right),
                                   ),
-                                  items: [
-                                    for (final cur in [
-                                      'KES',
-                                      'USD',
-                                      'EUR',
-                                      'GBP',
-                                      'UGX',
-                                      'TZS',
-                                      'ZAR',
-                                      'INR',
-                                      'CAD',
-                                      'AUD',
-                                    ])
-                                      DropdownMenuItem(
-                                        value: cur,
-                                        child: Text(cur),
-                                      ),
-                                  ],
-                                  onChanged: all.isEmpty && !hasLimits
-                                      ? (v) => reload(
-                                          () => widget.db.set('currency', v!),
-                                        )
-                                      : null,
                                 ),
-                                const Text(
-                                  'Choose a currency before entering transactions or limits. No exchange conversion is performed.',
+                                ListTile(
+                                  title: Text('Rates · ${rates.date}'),
+                                  subtitle: const Text(
+                                    'Estimates from Currency API. All months use the same rates. Edit records in their original currency.',
+                                  ),
+                                  trailing: updating
+                                      ? const CircularProgressIndicator()
+                                      : IconButton(
+                                          tooltip: 'Refresh rates',
+                                          onPressed: () =>
+                                              refresh(manual: true),
+                                          icon: const Icon(Icons.refresh),
+                                        ),
                                 ),
                                 SwitchListTile(
                                   title: const Text('Hide amounts'),
@@ -418,7 +467,7 @@ class _BudgetState extends State<BudgetApp> {
                   ShareParams(
                     files: [
                       XFile.fromData(
-                        utf8.encode(csvFor(m, code)),
+                        utf8.encode(csvFor(m, code, projected: true)),
                         mimeType: 'text/csv',
                       ),
                     ],
@@ -491,7 +540,9 @@ class _BudgetState extends State<BudgetApp> {
         trailing: const Icon(Icons.edit_outlined),
         onTap: () async {
           final key = GlobalKey<FormState>();
-          String value = cap == null ? '' : decimal(cap);
+          final original = caps[cat];
+          final unit = original?.$2 ?? code;
+          String value = original == null ? '' : decimal(original.$1);
           final target = month;
           final n = await showDialog<int>(
             context: c,
@@ -501,7 +552,7 @@ class _BudgetState extends State<BudgetApp> {
                 key: key,
                 child: TextFormField(
                   initialValue: value,
-                  decoration: InputDecoration(labelText: code),
+                  decoration: InputDecoration(labelText: unit),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -532,7 +583,9 @@ class _BudgetState extends State<BudgetApp> {
             ),
           );
           if (n != null) {
-            await reload(() => widget.db.limit(target, cat, n == 0 ? null : n));
+            await reload(
+              () => widget.db.limit(target, cat, n == 0 ? null : n, unit),
+            );
           }
         },
       ),
@@ -797,4 +850,35 @@ class _BudgetState extends State<BudgetApp> {
       ),
     );
   }
+}
+
+class CurrencySearch extends SearchDelegate<String?> {
+  final String selected;
+  CurrencySearch(this.selected) : super(searchFieldLabel: 'Currency or code');
+  @override
+  List<Widget> buildActions(BuildContext context) => [
+    IconButton(onPressed: () => query = '', icon: const Icon(Icons.clear)),
+  ];
+  @override
+  Widget buildLeading(BuildContext context) =>
+      BackButton(onPressed: () => close(context, null));
+  @override
+  Widget buildResults(BuildContext context) => buildSuggestions(context);
+  @override
+  Widget buildSuggestions(BuildContext context) => ListView(
+    children: [
+      for (final item in currencies.entries)
+        if ('${item.key} ${item.value}'.toLowerCase().contains(
+          query.trim().toLowerCase(),
+        ))
+          ListTile(
+            title: Text(item.value),
+            leading: Text(item.key),
+            trailing: selected == item.key
+                ? const Icon(Icons.check_circle, color: purple)
+                : null,
+            onTap: () => close(context, item.key),
+          ),
+    ],
+  );
 }

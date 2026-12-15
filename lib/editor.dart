@@ -135,6 +135,7 @@ class _EditorState extends State<Editor> {
                     day(date),
                     note.trim(),
                     old?.id,
+                    widget.currency,
                   ),
                 );
               }

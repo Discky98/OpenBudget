@@ -17,7 +17,9 @@ For an Android test package run `flutter build apk --debug`. Configure productio
 
 ## Everyday use
 
-- **Settings** lets you select a currency before adding entries or budgets. The default is KES. All amounts use two decimal places and are stored as signed integers in minor units.
+- **Settings** lets you switch between 49 currencies at any time. New entries use the selected currency. Existing entries and limits retain their original denominations when edited. Older databases inherit the previous currency or KES.
+- The app downloads a public USD rate table from [Currency API](https://github.com/fawazahmed0/exchange-api) on launch or manual refresh. The request includes no transaction data. Settings shows the rate date. Offline, the last valid snapshot or a bundled snapshot from 2026-12-14 is used.
+- Converted balances and reports are estimates using the same rates across all months. They can change on refresh. Inputs allow two decimals for all currencies. CSV uses six decimal places to retain small converted amounts.
 - **Home** shows the sum of all recorded transactions, including future dates. The income and spending cards follow the selected month. Tap the month to return to today.
 - **Activity** filters by type and searches notes and categories. Tap an entry to edit or delete it.
 - **Budgets** sets a category limit for the selected month. Alerts appear inside the app at 80%, at the limit and above it.
