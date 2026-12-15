@@ -28,13 +28,21 @@ String decimal(int n) =>
 class Entry {
   final int? id;
   final int amount;
-  final String category, date, note;
-  const Entry(this.amount, this.category, this.date, this.note, [this.id]);
+  final String category, date, note, currency;
+  const Entry(
+    this.amount,
+    this.category,
+    this.date,
+    this.note, [
+    this.id,
+    this.currency = 'KES',
+  ]);
   Map<String, Object?> get row => {
     'amount': amount,
     'category': category,
     'date': date,
     'note': note,
+    'currency': currency,
   };
 }
 
@@ -48,13 +56,25 @@ class Ledger {
     await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
+        onUpgrade: (db, old, _) async {
+          if (old < 2) {
+            for (final table in ['entries', 'limits']) {
+              await db.execute(
+                "ALTER TABLE $table ADD COLUMN currency TEXT NOT NULL DEFAULT 'KES'",
+              );
+              await db.execute(
+                "UPDATE $table SET currency=COALESCE((SELECT value FROM preferences WHERE key='currency'),'KES')",
+              );
+            }
+          }
+        },
         onCreate: (db, _) async {
           await db.execute(
-            'CREATE TABLE entries(id INTEGER PRIMARY KEY, amount INTEGER NOT NULL CHECK(amount!=0), category TEXT NOT NULL,date TEXT NOT NULL,note TEXT NOT NULL)',
+            'CREATE TABLE entries(id INTEGER PRIMARY KEY, amount INTEGER NOT NULL CHECK(amount!=0), category TEXT NOT NULL,date TEXT NOT NULL,note TEXT NOT NULL,currency TEXT NOT NULL)',
           );
           await db.execute(
-            'CREATE TABLE limits(month TEXT,category TEXT,cap INTEGER NOT NULL CHECK(cap>0),PRIMARY KEY(month,category))',
+            'CREATE TABLE limits(month TEXT,category TEXT,cap INTEGER NOT NULL CHECK(cap>0),currency TEXT NOT NULL,PRIMARY KEY(month,category))',
           );
           await db.execute(
             'CREATE TABLE preferences(key TEXT PRIMARY KEY,value TEXT NOT NULL)',
@@ -71,6 +91,7 @@ class Ledger {
         r['date'] as String,
         r['note'] as String,
         r['id'] as int,
+        r['currency'] as String,
       ),
   ];
   Future<void> save(Entry e) async {
@@ -93,7 +114,20 @@ class Ledger {
     ))
       r['category'] as String: r['cap'] as int,
   };
-  Future<void> limit(String month, String category, int? cap) async {
+  Future<Map<String, (int, String)>> originalLimits(String month) async => {
+    for (final row in await db.query(
+      'limits',
+      where: 'month=?',
+      whereArgs: [month],
+    ))
+      row['category'] as String: (row['cap'] as int, row['currency'] as String),
+  };
+  Future<void> limit(
+    String month,
+    String category,
+    int? cap, [
+    String currency = 'KES',
+  ]) async {
     if (cap == null) {
       await db.delete(
         'limits',
@@ -105,6 +139,7 @@ class Ledger {
         'month': month,
         'category': category,
         'cap': cap,
+        'currency': currency,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
   }
