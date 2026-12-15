@@ -13,7 +13,11 @@ flutter test
 flutter run
 ```
 
-For an Android test package run `flutter build apk --debug`. Configure production signing and your own application ID before store distribution.
+## Compact Android packages
+
+In PowerShell run `./build-android.ps1` to produce `dist/OpenBudget-arm64-v8a.apk` for modern Android phones. Use `-Architecture all` to keep the 32-bit ARM and x86-64 builds too. Install just the APK matching the device. The underlying command is `flutter build apk --release --split-per-abi`.
+
+The local release build uses the development signing key. Configure your own production signing before distributing it. Run `flutter clean` after packaging to reclaim build cache space. The copies under `dist` are preserved.
 
 ## Everyday use
 
