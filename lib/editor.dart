@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'ledger.dart';
+import 'style.dart';
 
 class Editor extends StatefulWidget {
   final Entry? entry;
@@ -80,7 +81,7 @@ class _EditorState extends State<Editor> {
           const SizedBox(height: 24),
           TextFormField(
             initialValue: amount,
-            style: const TextStyle(fontSize: 28),
+            style: display.copyWith(fontSize: 32),
             decoration: InputDecoration(
               labelText: 'Amount · ${widget.currency}',
             ),
@@ -91,7 +92,7 @@ class _EditorState extends State<Editor> {
                 : null,
           ),
           const SizedBox(height: 20),
-          const Text('Category'),
+          Text('Category', style: display.copyWith(fontSize: 18)),
           Wrap(
             spacing: 8,
             children: [

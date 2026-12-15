@@ -17,3 +17,13 @@ dev_dependencies:
   sqflite_common_ffi: ^2.3.6
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Manrope
+      fonts:
+        - asset: fonts/manrope.ttf
+    - family: DM Sans
+      fonts:
+        - asset: fonts/dmsans.ttf
+  assets:
+    - fonts/dmsans-OFL.txt
+    - fonts/manrope-OFL.txt

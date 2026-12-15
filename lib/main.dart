@@ -1,3 +1,4 @@
+import 'style.dart';
 import 'dart:convert';
 import 'package:share_plus/share_plus.dart';
 import 'csv.dart';
@@ -25,9 +26,6 @@ Future<void> main() async {
   }
 }
 
-const purple = Color(0xff352982),
-    gold = Color(0xffffcd46),
-    ink = Color(0xff16123d);
 const icons = [
   Icons.restaurant_rounded,
   Icons.directions_bus_rounded,
@@ -136,16 +134,7 @@ class _BudgetState extends State<BudgetApp> {
     scaffoldMessengerKey: messenger,
     debugShowCheckedModeBanner: false,
     title: 'OpenBudget',
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: purple),
-      scaffoldBackgroundColor: const Color(0xfff6f5f2),
-      useMaterial3: true,
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
-        ),
-      ),
-    ),
+    theme: budgetTheme,
     home: Builder(
       builder: (c) => Scaffold(
         body: !ready
@@ -347,6 +336,7 @@ class _BudgetState extends State<BudgetApp> {
           backgroundColor: Colors.white,
           destinations: const [
             NavigationDestination(
+              selectedIcon: Icon(Icons.home_rounded),
               icon: Icon(Icons.home_outlined),
               label: 'Home',
             ),
@@ -359,7 +349,7 @@ class _BudgetState extends State<BudgetApp> {
               label: 'Budgets',
             ),
             NavigationDestination(
-              icon: Icon(Icons.bar_chart),
+              icon: Icon(Icons.bar_chart_rounded),
               label: 'Reports',
             ),
             NavigationDestination(
@@ -377,12 +367,15 @@ class _BudgetState extends State<BudgetApp> {
     final ranked = expenses.where((cat) => m.spent(cat) > 0).toList()
       ..sort((a, b) => m.spent(b).compareTo(m.spent(a)));
     return [
-      Card(
-        color: purple,
+      Velvet(
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: DefaultTextStyle(
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(
+              fontFamily: "DM Sans",
+              color: Colors.white,
+              fontSize: 15,
+            ),
             child: Column(
               children: [
                 const Text('Net cash flow'),
@@ -555,143 +548,208 @@ class _BudgetState extends State<BudgetApp> {
 
   Widget heading(String title) => Text(
     title,
-    style: const TextStyle(
-      fontWeight: FontWeight.w700,
-      fontSize: 21,
-      color: ink,
+    style: display.copyWith(
+      fontSize: page == 0 || title == 'Spending by category' ? 21 : 30,
     ),
   );
   Widget fit(String s, double size) => FittedBox(
     fit: BoxFit.scaleDown,
     child: Text(
       s,
-      style: TextStyle(fontSize: size, fontWeight: FontWeight.w500),
+      style: TextStyle(
+        fontFamily: 'Manrope',
+        fontSize: size,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -size * .035,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
     ),
   );
-  Widget hero(BuildContext c) => Container(
-    decoration: const BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xff090723), Color(0xff211858), Color(0xff4939aa)],
-      ),
-      borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
-    ),
+  Widget hero(BuildContext c) => Velvet(
+    header: true,
     child: SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 8, 18, 22),
-        child: IconTheme(
-          data: const IconThemeData(color: Colors.white),
-          child: DefaultTextStyle(
-            style: const TextStyle(color: Colors.white, fontSize: 14),
-            child: Column(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+        child: Column(
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.account_balance_wallet_rounded,
-                      color: gold,
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'OpenBudget',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
+                const CircleAvatar(
+                  backgroundColor: gold,
+                  radius: 18,
+                  child: Icon(
+                    Icons.account_balance_wallet_rounded,
+                    color: ink,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: FittedBox(
+                    alignment: Alignment.centerLeft,
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'OpenBudget',
+                      style: display.copyWith(
+                        color: Colors.white,
+                        fontSize: 20,
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Toggle amounts',
-                      onPressed: () => setState(() => hidden = !hidden),
+                  ),
+                ),
+                for (final privacy in [true, false])
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: IconButton.filledTonal(
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white.withAlpha(23),
+                        foregroundColor: Colors.white,
+                      ),
+                      tooltip: privacy ? 'Toggle amounts' : 'Search',
+                      onPressed: privacy
+                          ? () => setState(() => hidden = !hidden)
+                          : () => go(1),
                       icon: Icon(
-                        hidden
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
+                        privacy
+                            ? (hidden
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined)
+                            : Icons.search_rounded,
+                        size: 21,
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Search',
-                      onPressed: () => go(1),
-                      icon: const Icon(Icons.search),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Total balance',
-                  style: TextStyle(color: Colors.white70),
-                ),
-                fit(money(all.fold<int>(0, (s, e) => s + e.amount)), 44),
-                const SizedBox(height: 22),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: gold,
-                          foregroundColor: ink,
-                        ),
-                        onPressed: () => edit(c),
-                        icon: const Icon(Icons.arrow_outward),
-                        label: const Text('Expense'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white.withAlpha(35),
-                        ),
-                        onPressed: () => edit(c, income: true),
-                        icon: const Icon(Icons.south_west),
-                        label: const Text('Income'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withAlpha(26),
-                    borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Row(
-                    children: [
-                      for (final item in [
-                        ('Income', data.income),
-                        ('Spent', data.spent()),
-                      ])
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${DateFormat.MMM().format(date)} · ${item.$1}',
-                                style: const TextStyle(color: Colors.white70),
-                              ),
-                              fit(money(item.$2), 18),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
               ],
             ),
-          ),
+            const SizedBox(height: 29),
+            const Text(
+              'Total balance',
+              style: TextStyle(
+                color: Color(0xffdad5fd),
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 4),
+            fit(money(all.fold<int>(0, (s, e) => s + e.amount)), 46),
+            const SizedBox(height: 26),
+            Row(
+              children: [
+                for (final income in [false, true]) ...[
+                  if (income) const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: income
+                            ? Colors.white.withAlpha(31)
+                            : gold,
+                        foregroundColor: income ? Colors.white : ink,
+                      ),
+                      onPressed: () => edit(c, income: income),
+                      icon: Icon(
+                        income
+                            ? Icons.south_west_rounded
+                            : Icons.north_east_rounded,
+                      ),
+                      label: Text(income ? 'Income' : 'Expense'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              decoration: BoxDecoration(
+                color: Colors.white.withAlpha(21),
+                border: Border.all(color: Colors.white.withAlpha(33)),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Row(
+                children: [
+                  for (final incoming in [true, false]) ...[
+                    if (!incoming)
+                      Container(
+                        width: 1,
+                        height: 40,
+                        color: Colors.white24,
+                        margin: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                incoming ? Icons.south_west : Icons.north_east,
+                                size: 15,
+                                color: incoming
+                                    ? const Color(0xff82f2d2)
+                                    : gold,
+                              ),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(
+                                  '${DateFormat.MMM().format(date)} · ${incoming ? "Income" : "Spent"}',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xffe4e0ff),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          fit(money(incoming ? data.income : data.spent()), 18),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     ),
   );
   List<Widget> transactions(BuildContext c, Iterable<Entry> rows) => [
     if (rows.isEmpty)
-      const Padding(
-        padding: EdgeInsets.symmetric(vertical: 32),
-        child: Center(child: Text('No matching transactions this month.')),
+      Card(
+        color: Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              const CircleAvatar(
+                radius: 25,
+                backgroundColor: Color(0xfff0edff),
+                child: Icon(Icons.receipt_long_rounded, color: purple),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                query.isEmpty ? 'No transactions yet' : 'No matches',
+                style: display.copyWith(fontSize: 18),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                query.isEmpty
+                    ? 'Add an income or expense to get started.'
+                    : 'Try a different note or category.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: muted),
+              ),
+              if (query.isEmpty)
+                TextButton.icon(
+                  onPressed: () => edit(c),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add transaction'),
+                ),
+            ],
+          ),
+        ),
       ),
     for (final e in rows) tile(c, e),
   ];
@@ -702,6 +760,7 @@ class _BudgetState extends State<BudgetApp> {
       color: Colors.white,
       elevation: 0,
       child: ListTile(
+        visualDensity: VisualDensity.comfortable,
         onTap: () => edit(c, entry: e),
         leading: CircleAvatar(
           backgroundColor: color.withAlpha(26),
@@ -713,7 +772,11 @@ class _BudgetState extends State<BudgetApp> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        subtitle: Text(DateFormat.MMMd().format(DateTime.parse(e.date))),
+        subtitle: Text(
+          '${e.note.isEmpty ? "" : "${e.category} · "}${DateFormat.MMMd().format(DateTime.parse(e.date))}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         trailing: ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: MediaQuery.sizeOf(c).width * .36,
@@ -723,7 +786,9 @@ class _BudgetState extends State<BudgetApp> {
             child: Text(
               money(e.amount),
               style: TextStyle(
-                fontWeight: FontWeight.bold,
+                fontFamily: "Manrope",
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
                 color: e.amount > 0 ? color : ink,
               ),
             ),
