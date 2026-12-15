@@ -116,6 +116,11 @@ class _BudgetState extends State<BudgetApp> {
     }
     date = DateTime.parse(result.date);
     await reload(() => widget.db.save(result));
+    final cap = limits[result.category];
+    if (cap != null && result.amount < 0) {
+      final warning = data.warning(result.category, cap);
+      if (warning != null) message('${result.category} · $warning');
+    }
   }
 
   @override
@@ -192,6 +197,25 @@ class _BudgetState extends State<BudgetApp> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              if (page == 0)
+                                for (final l in limits.entries)
+                                  if (data.warning(l.key, l.value) != null)
+                                    ListTile(
+                                      onTap: () => go(2),
+                                      leading: const Icon(
+                                        Icons.notifications_active_outlined,
+                                        color: Colors.deepOrange,
+                                      ),
+                                      title: Text(
+                                        '${l.key} · ${data.warning(l.key, l.value)}',
+                                      ),
+                                    ),
+                              if (page == 2) ...[
+                                const Text(
+                                  'Tap a category to set its monthly limit. Alerts start at 80%.',
+                                ),
+                                for (final cat in expenses) budget(c, cat),
+                              ],
                               if (page == 0) ...[
                                 Row(
                                   mainAxisAlignment:
@@ -274,11 +298,93 @@ class _BudgetState extends State<BudgetApp> {
               icon: Icon(Icons.receipt_long_outlined),
               label: 'Activity',
             ),
+            NavigationDestination(
+              icon: Icon(Icons.pie_chart_outline),
+              label: 'Budgets',
+            ),
           ],
         ),
       ),
     ),
   );
+  Widget budget(BuildContext c, String cat) {
+    final cap = limits[cat], spent = data.spent(cat);
+    final warning = cap == null ? null : data.warning(cat, cap);
+    return Card(
+      color: Colors.white,
+      elevation: 0,
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(12),
+        leading: Icon(
+          icons[expenses.indexOf(cat)],
+          color: colors[expenses.indexOf(cat)],
+        ),
+        title: Text(cat),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${money(spent)} / ${cap == null ? "No limit" : money(cap)}'),
+            if (cap != null) ...[
+              const SizedBox(height: 8),
+              LinearProgressIndicator(
+                value: (spent / cap).clamp(0, 1),
+                color: warning == null ? purple : Colors.deepOrange,
+                minHeight: 7,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              Text(warning ?? '${money(cap - spent)} left'),
+            ],
+          ],
+        ),
+        trailing: const Icon(Icons.edit_outlined),
+        onTap: () async {
+          final key = GlobalKey<FormState>();
+          String value = cap == null ? '' : decimal(cap);
+          final target = month;
+          final n = await showDialog<int>(
+            context: c,
+            builder: (ctx) => AlertDialog(
+              title: Text('$cat limit'),
+              content: Form(
+                key: key,
+                child: TextFormField(
+                  initialValue: value,
+                  decoration: InputDecoration(labelText: code),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  onChanged: (s) => value = s,
+                  validator: (s) =>
+                      cents(value) == null ? 'Enter a positive limit' : null,
+                ),
+              ),
+              actions: [
+                if (cap != null)
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, 0),
+                    child: const Text('Remove'),
+                  ),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    if (key.currentState!.validate())
+                      Navigator.pop(ctx, cents(value));
+                  },
+                  child: const Text('Save'),
+                ),
+              ],
+            ),
+          );
+          if (n != null)
+            await reload(() => widget.db.limit(target, cat, n == 0 ? null : n));
+        },
+      ),
+    );
+  }
+
   void move(int by) {
     date = DateTime(date.year, date.month + by);
     reload();
