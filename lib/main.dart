@@ -210,6 +210,7 @@ class _BudgetState extends State<BudgetApp> {
                                         '${l.key} · ${data.warning(l.key, l.value)}',
                                       ),
                                     ),
+                              if (page == 3) ...report(c),
                               if (page == 2) ...[
                                 const Text(
                                   'Tap a category to set its monthly limit. Alerts start at 80%.',
@@ -302,11 +303,83 @@ class _BudgetState extends State<BudgetApp> {
               icon: Icon(Icons.pie_chart_outline),
               label: 'Budgets',
             ),
+            NavigationDestination(
+              icon: Icon(Icons.bar_chart),
+              label: 'Reports',
+            ),
           ],
         ),
       ),
     ),
   );
+  List<Widget> report(BuildContext c) {
+    final m = data, total = m.spent();
+    final last = Month(all, period(DateTime(date.year, date.month - 1)));
+    final ranked = expenses.where((cat) => m.spent(cat) > 0).toList()
+      ..sort((a, b) => m.spent(b).compareTo(m.spent(a)));
+    return [
+      Card(
+        color: purple,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: DefaultTextStyle(
+            style: const TextStyle(color: Colors.white),
+            child: Column(
+              children: [
+                const Text('Net cash flow'),
+                fit(money(m.net), 32),
+                for (final item in [
+                  ('Income', m.income),
+                  ('Expenses', total),
+                  ('Previous month spent', last.spent()),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Row(
+                      children: [
+                        Text(item.$1),
+                        const Spacer(),
+                        Flexible(flex: 3, child: fit(money(item.$2), 16)),
+                      ],
+                    ),
+                  ),
+                if (!hidden && m.income > 0)
+                  Text(
+                    '\nSavings rate · ${(100 * m.net / m.income).toStringAsFixed(1)}%',
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 20),
+      heading('Spending by category'),
+      if (total == 0) const Text('No expenses this month.'),
+      for (final cat in ranked)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Text(cat),
+                  const Spacer(),
+                  Flexible(flex: 3, child: fit(money(m.spent(cat)), 16)),
+                ],
+              ),
+              const SizedBox(height: 6),
+              LinearProgressIndicator(
+                value: m.spent(cat) / total,
+                color: colors[expenses.indexOf(cat)],
+                minHeight: 10,
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+
   Widget budget(BuildContext c, String cat) {
     final cap = limits[cat], spent = data.spent(cat);
     final warning = cap == null ? null : data.warning(cat, cap);
