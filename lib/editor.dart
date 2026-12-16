@@ -2,13 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'ledger.dart';
 import 'style.dart';
+import 'receipt.dart';
 
 class Editor extends StatefulWidget {
   final Entry? entry;
   final bool income;
   final DateTime month;
   final String currency;
-  const Editor(this.entry, this.income, this.month, this.currency, {super.key});
+  final Receipt? receipt;
+  const Editor(
+    this.entry,
+    this.income,
+    this.month,
+    this.currency, {
+    super.key,
+    this.receipt,
+  });
   @override
   State<Editor> createState() => _EditorState();
 }
@@ -19,19 +28,28 @@ class _EditorState extends State<Editor> {
   late bool income = old == null ? widget.income : old!.amount > 0;
   List<String> get categories => income ? incomes : expenses;
   late String category = old?.category ?? categories.first;
-  late DateTime date = old != null
-      ? DateTime.parse(old!.date)
-      : period(widget.month) == period(DateTime.now())
-      ? DateTime.now()
-      : DateTime(widget.month.year, widget.month.month);
-  late String amount = old == null ? '' : decimal(old!.amount.abs()),
-      note = old?.note ?? '';
+  late DateTime date =
+      widget.receipt?.date ??
+      (old != null
+          ? DateTime.parse(old!.date)
+          : period(widget.month) == period(DateTime.now())
+          ? DateTime.now()
+          : DateTime(widget.month.year, widget.month.month));
+  late String amount = old == null
+          ? (widget.receipt?.total == null
+                ? ''
+                : decimal(widget.receipt!.total!))
+          : decimal(old!.amount.abs()),
+      note = widget.receipt?.merchant ?? old?.note ?? '',
+      items = widget.receipt?.items ?? old?.items ?? '';
   final form = GlobalKey<FormState>();
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text(
-        copying
+        widget.receipt != null
+            ? 'Review receipt'
+            : copying
             ? 'Repeat transaction'
             : old?.id == null
             ? 'New transaction'
@@ -83,6 +101,13 @@ class _EditorState extends State<Editor> {
       child: ListView(
         padding: const EdgeInsets.all(22),
         children: [
+          if (widget.receipt != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Text(
+                'Check the merchant, currency, amount, category and items before saving. ${widget.receipt!.date == null ? "Date missing. Confirm today or choose another date." : ""}',
+              ),
+            ),
           if (copying)
             const Padding(
               padding: EdgeInsets.only(bottom: 16),
@@ -144,9 +169,23 @@ class _EditorState extends State<Editor> {
           TextFormField(
             initialValue: note,
             maxLength: 100,
-            decoration: const InputDecoration(labelText: 'Note (optional)'),
+            decoration: InputDecoration(
+              labelText: widget.receipt == null
+                  ? 'Note (optional)'
+                  : 'Merchant',
+            ),
             onChanged: (s) => note = s,
           ),
+          if (widget.receipt != null || old?.items.isNotEmpty == true)
+            TextFormField(
+              initialValue: items,
+              minLines: 2,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                labelText: 'Receipt items (optional)',
+              ),
+              onChanged: (v) => items = v,
+            ),
           FilledButton(
             onPressed: () {
               if (form.currentState!.validate()) {
@@ -159,6 +198,7 @@ class _EditorState extends State<Editor> {
                     note.trim(),
                     copying ? null : old?.id,
                     widget.currency,
+                    items.trim(),
                   ),
                 );
               }
