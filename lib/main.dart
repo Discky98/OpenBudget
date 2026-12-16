@@ -1,3 +1,4 @@
+import 'side_menu.dart';
 import 'unusual.dart';
 import 'receipt.dart';
 import 'bills.dart';
@@ -321,12 +322,31 @@ class _BudgetState extends State<BudgetApp> {
   }
 
   int dueCount = 0;
-  Future<void> openBills(BuildContext c) async {
-    await Navigator.push(
-      c,
-      MaterialPageRoute(builder: (_) => Bills(widget.db, code, hidden)),
-    );
-    if (mounted) await reload();
+  bool drawerOpen = false;
+  Future<void> openTool(BuildContext c, BudgetTool tool) async {
+    switch (tool) {
+      case BudgetTool.scan:
+        await scan(c);
+      case BudgetTool.bills:
+        await Navigator.push(
+          c,
+          MaterialPageRoute(builder: (_) => Bills(widget.db, code, hidden)),
+        );
+        if (mounted) await reload();
+      case BudgetTool.goals:
+      case BudgetTool.loans:
+        await Navigator.push(
+          c,
+          MaterialPageRoute(
+            builder: (_) => PlanBook(
+              widget.db,
+              code,
+              hidden,
+              debt: tool == BudgetTool.loans,
+            ),
+          ),
+        );
+    }
   }
 
   int generation = 0;
@@ -468,11 +488,30 @@ class _BudgetState extends State<BudgetApp> {
     theme: budgetTheme,
     home: Builder(
       builder: (c) => PopScope(
-        canPop: page == 0,
+        canPop: page == 0 || drawerOpen,
         onPopInvokedWithResult: (popped, _) {
-          if (!popped) go(0);
+          if (!popped && !drawerOpen) go(0);
         },
         child: Scaffold(
+          drawer: ready
+              ? SideMenu(
+                  page: page,
+                  dueCount: dueCount,
+                  selectTab: go,
+                  openTool: (tool) => openTool(c, tool),
+                )
+              : null,
+          onDrawerChanged: (open) {
+            if (open) FocusManager.instance.primaryFocus?.unfocus();
+            setState(() => drawerOpen = open);
+          },
+          appBar: ready && page != 0
+              ? AppBar(
+                  leading: const DrawerButton(),
+                  title: Text(mainTabs[page].$1),
+                  backgroundColor: budgetTheme.scaffoldBackgroundColor,
+                )
+              : null,
           body: !ready
               ? failed
                     ? Center(
@@ -505,29 +544,7 @@ class _BudgetState extends State<BudgetApp> {
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: EdgeInsets.zero,
                         children: [
-                          if (page == 0)
-                            hero(c)
-                          else
-                            SafeArea(
-                              bottom: false,
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  20,
-                                  24,
-                                  20,
-                                  0,
-                                ),
-                                child: heading(
-                                  [
-                                    'Overview',
-                                    'Activity',
-                                    'Budgets',
-                                    'Reports',
-                                    'Settings',
-                                  ][page],
-                                ),
-                              ),
-                            ),
+                          if (page == 0) hero(c),
                           if (page != 4)
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -688,55 +705,21 @@ class _BudgetState extends State<BudgetApp> {
                                       ),
                                   Row(
                                     children: [
-                                      Expanded(
-                                        child: shortcut(
-                                          Icons.document_scanner_outlined,
-                                          scanning ? 'Reading...' : 'Scan',
-                                          () => scan(c),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: shortcut(
-                                          Icons.event_repeat_outlined,
-                                          dueCount == 0
-                                              ? 'Bills'
-                                              : 'Bills ($dueCount)',
-                                          () => openBills(c),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: shortcut(
-                                          Icons.handshake_outlined,
-                                          'Loans',
-                                          () => Navigator.push(
-                                            c,
-                                            MaterialPageRoute(
-                                              builder: (_) => PlanBook(
-                                                widget.db,
-                                                code,
-                                                hidden,
-                                                debt: true,
-                                              ),
-                                            ),
+                                      for (final tool in BudgetTool.values)
+                                        Expanded(
+                                          child: shortcut(
+                                            tool.icon,
+                                            switch (tool) {
+                                              BudgetTool.scan when scanning =>
+                                                'Reading...',
+                                              BudgetTool.bills
+                                                  when dueCount > 0 =>
+                                                'Bills ($dueCount)',
+                                              _ => tool.shortTitle,
+                                            },
+                                            () => openTool(c, tool),
                                           ),
                                         ),
-                                      ),
-                                      Expanded(
-                                        child: shortcut(
-                                          Icons.savings_outlined,
-                                          'Goals',
-                                          () => Navigator.push(
-                                            c,
-                                            MaterialPageRoute(
-                                              builder: (_) => PlanBook(
-                                                widget.db,
-                                                code,
-                                                hidden,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
                                     ],
                                   ),
                                   Row(
@@ -780,28 +763,15 @@ class _BudgetState extends State<BudgetApp> {
                   onDestinationSelected: go,
                   indicatorColor: gold,
                   backgroundColor: Colors.white,
-                  destinations: const [
-                    NavigationDestination(
-                      selectedIcon: Icon(Icons.home_rounded),
-                      icon: Icon(Icons.home_outlined),
-                      label: 'Home',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.receipt_long_outlined),
-                      label: 'Activity',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.pie_chart_outline),
-                      label: 'Budgets',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.bar_chart_rounded),
-                      label: 'Reports',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.settings_outlined),
-                      label: 'Settings',
-                    ),
+                  destinations: [
+                    for (final tab in mainTabs)
+                      NavigationDestination(
+                        icon: Icon(tab.$2),
+                        selectedIcon: tab == mainTabs.first
+                            ? const Icon(Icons.home_rounded)
+                            : null,
+                        label: tab.$1,
+                      ),
                   ],
                 ),
         ),
@@ -836,9 +806,15 @@ class _BudgetState extends State<BudgetApp> {
                     padding: const EdgeInsets.only(top: 12),
                     child: Row(
                       children: [
-                        Text(item.$1),
-                        const Spacer(),
-                        Flexible(flex: 3, child: fit(money(item.$2), 16)),
+                        Expanded(flex: 3, child: Text(item.$1)),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          flex: 2,
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: fit(money(item.$2), 16),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1199,13 +1175,10 @@ class _BudgetState extends State<BudgetApp> {
           children: [
             Row(
               children: [
-                const CircleAvatar(
-                  backgroundColor: gold,
-                  radius: 18,
-                  child: Icon(
-                    Icons.account_balance_wallet_rounded,
-                    color: ink,
-                    size: 20,
+                const DrawerButton(
+                  color: Colors.white,
+                  style: ButtonStyle(
+                    backgroundColor: WidgetStatePropertyAll(Colors.white12),
                   ),
                 ),
                 const SizedBox(width: 9),
