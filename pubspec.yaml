@@ -25,5 +25,6 @@ flutter:
       fonts:
         - asset: fonts/dmsans.ttf
   assets:
+    - android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
     - fonts/dmsans-OFL.txt
     - fonts/manrope-OFL.txt
