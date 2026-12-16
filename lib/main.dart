@@ -114,6 +114,8 @@ class _BudgetState extends State<BudgetApp> {
   Map<String, int> limits = {};
   Map<String, String> prefs = {};
 
+  final scrolls = List.generate(5, (_) => ScrollController());
+  int activityVisit = 0;
   final search = TextEditingController();
   final searchFocus = FocusNode();
   String get query => search.text.trim().toLowerCase();
@@ -122,6 +124,7 @@ class _BudgetState extends State<BudgetApp> {
       page == 1 &&
       (query.isNotEmpty || filter != 'All' || category != 'All categories');
   void resetFilters() {
+    activityVisit++;
     search.clear();
     filter = 'All';
     category = 'All categories';
@@ -130,6 +133,9 @@ class _BudgetState extends State<BudgetApp> {
 
   @override
   void dispose() {
+    for (final scroll in scrolls) {
+      scroll.dispose();
+    }
     search.dispose();
     searchFocus.dispose();
     super.dispose();
@@ -351,6 +357,9 @@ class _BudgetState extends State<BudgetApp> {
   }
 
   void go(int i) => setState(() {
+    if (page == i && scrolls[i].hasClients) {
+      scrolls[i].jumpTo(0);
+    }
     page = i;
     searchFocus.unfocus();
   });
@@ -387,207 +396,233 @@ class _BudgetState extends State<BudgetApp> {
     title: 'OpenBudget',
     theme: budgetTheme,
     home: Builder(
-      builder: (c) => Scaffold(
-        body: !ready
-            ? failed
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+      builder: (c) => PopScope(
+        canPop: page == 0,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) go(0);
+        },
+        child: Scaffold(
+          body: !ready
+              ? failed
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text('Could not load your budget.'),
+                            FilledButton(
+                              onPressed: () {
+                                setState(() => failed = false);
+                                reload();
+                              },
+                              child: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : const BudgetSkeleton()
+              : SafeArea(
+                  top: false,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 680),
+                      child: ListView(
+                        key: PageStorageKey(
+                          '$page/$month/${page == 1 ? activityVisit : 0}',
+                        ),
+                        controller: scrolls[page],
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding: EdgeInsets.zero,
                         children: [
-                          const Text('Could not load your budget.'),
-                          FilledButton(
-                            onPressed: () {
-                              setState(() => failed = false);
-                              reload();
-                            },
-                            child: const Text('Retry'),
+                          if (page == 0)
+                            hero(c)
+                          else
+                            SafeArea(
+                              bottom: false,
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  24,
+                                  20,
+                                  0,
+                                ),
+                                child: heading(
+                                  [
+                                    'Overview',
+                                    'Activity',
+                                    'Budgets',
+                                    'Reports',
+                                    'Settings',
+                                  ][page],
+                                ),
+                              ),
+                            ),
+                          if (page != 4)
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Previous month',
+                                  onPressed: () => move(-1),
+                                  icon: const Icon(Icons.chevron_left),
+                                ),
+                                Flexible(
+                                  child: TextButton.icon(
+                                    onPressed: () => pickMonth(c),
+                                    icon: const Icon(
+                                      Icons.expand_more,
+                                      size: 18,
+                                    ),
+                                    iconAlignment: IconAlignment.end,
+                                    label: Text(
+                                      DateFormat.yMMMM().format(date),
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Next month',
+                                  onPressed: () => move(1),
+                                  icon: const Icon(Icons.chevron_right),
+                                ),
+                              ],
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(18, 0, 18, 90),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (page == 0)
+                                  for (final l in limits.entries)
+                                    if (data.warning(l.key, l.value) != null)
+                                      ListTile(
+                                        onTap: () => go(2),
+                                        leading: const Icon(
+                                          Icons.notifications_active_outlined,
+                                          color: Colors.deepOrange,
+                                        ),
+                                        title: Text(
+                                          '${l.key} · ${data.warning(l.key, l.value)}',
+                                        ),
+                                      ),
+                                if (page == 4) ...[
+                                  const SizedBox(height: 20),
+                                  Card(
+                                    child: ListTile(
+                                      onTap: () => selectCurrency(c),
+                                      leading: const Icon(
+                                        Icons.currency_exchange,
+                                      ),
+                                      title: Text(
+                                        '$code · ${currencies[code]}',
+                                      ),
+                                      subtitle: const Text(
+                                        'Display and new entries',
+                                      ),
+                                      trailing: const Icon(Icons.chevron_right),
+                                    ),
+                                  ),
+                                  ListTile(
+                                    title: Text('Rates · ${rates.date}'),
+                                    subtitle: const Text(
+                                      'Estimates from Currency API. All months use the same rates. Edit records in their original currency.',
+                                    ),
+                                    trailing: updating
+                                        ? const CircularProgressIndicator()
+                                        : IconButton(
+                                            tooltip: 'Refresh rates',
+                                            onPressed: () =>
+                                                refresh(manual: true),
+                                            icon: const Icon(Icons.refresh),
+                                          ),
+                                  ),
+                                  SwitchListTile(
+                                    title: const Text('Hide amounts'),
+                                    value: hidden,
+                                    onChanged: (v) =>
+                                        setState(() => hidden = v),
+                                  ),
+                                  const ListTile(
+                                    leading: Icon(Icons.offline_pin_outlined),
+                                    title: Text('Stored on this device'),
+                                    subtitle: Text(
+                                      'Works offline. No account or cloud sync. Exported CSV files include all amounts and notes, even when hidden.',
+                                    ),
+                                  ),
+                                ],
+                                if (page == 3) ...report(c),
+                                if (page == 2) ...[
+                                  const Text(
+                                    'Tap a category to set its monthly limit. Alerts start at 80%.',
+                                  ),
+                                  for (final cat in expenses) budget(c, cat),
+                                ],
+                                if (page == 0) ...[
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: heading('Recent activity'),
+                                      ),
+                                      TextButton(
+                                        onPressed: () {
+                                          resetFilters();
+                                          go(1);
+                                        },
+                                        child: const Text('View all'),
+                                      ),
+                                    ],
+                                  ),
+                                  ...transactions(c, data.rows.take(5)),
+                                ],
+                                if (page == 1) ...activity(c),
+                              ],
+                            ),
                           ),
                         ],
                       ),
-                    )
-                  : const BudgetSkeleton()
-            : SafeArea(
-                top: false,
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 680),
-                    child: ListView(
-                      key: ValueKey('$page$month'),
-                      padding: EdgeInsets.zero,
-                      children: [
-                        if (page == 0)
-                          hero(c)
-                        else
-                          SafeArea(
-                            bottom: false,
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-                              child: heading(
-                                [
-                                  'Overview',
-                                  'Activity',
-                                  'Budgets',
-                                  'Reports',
-                                  'Settings',
-                                ][page],
-                              ),
-                            ),
-                          ),
-                        if (page != 4)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              IconButton(
-                                tooltip: 'Previous month',
-                                onPressed: () => move(-1),
-                                icon: const Icon(Icons.chevron_left),
-                              ),
-                              Flexible(
-                                child: TextButton.icon(
-                                  onPressed: () => pickMonth(c),
-                                  icon: const Icon(Icons.expand_more, size: 18),
-                                  iconAlignment: IconAlignment.end,
-                                  label: Text(DateFormat.yMMMM().format(date)),
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Next month',
-                                onPressed: () => move(1),
-                                icon: const Icon(Icons.chevron_right),
-                              ),
-                            ],
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(18, 0, 18, 90),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (page == 0)
-                                for (final l in limits.entries)
-                                  if (data.warning(l.key, l.value) != null)
-                                    ListTile(
-                                      onTap: () => go(2),
-                                      leading: const Icon(
-                                        Icons.notifications_active_outlined,
-                                        color: Colors.deepOrange,
-                                      ),
-                                      title: Text(
-                                        '${l.key} · ${data.warning(l.key, l.value)}',
-                                      ),
-                                    ),
-                              if (page == 4) ...[
-                                const SizedBox(height: 20),
-                                Card(
-                                  child: ListTile(
-                                    onTap: () => selectCurrency(c),
-                                    leading: const Icon(
-                                      Icons.currency_exchange,
-                                    ),
-                                    title: Text('$code · ${currencies[code]}'),
-                                    subtitle: const Text(
-                                      'Display and new entries',
-                                    ),
-                                    trailing: const Icon(Icons.chevron_right),
-                                  ),
-                                ),
-                                ListTile(
-                                  title: Text('Rates · ${rates.date}'),
-                                  subtitle: const Text(
-                                    'Estimates from Currency API. All months use the same rates. Edit records in their original currency.',
-                                  ),
-                                  trailing: updating
-                                      ? const CircularProgressIndicator()
-                                      : IconButton(
-                                          tooltip: 'Refresh rates',
-                                          onPressed: () =>
-                                              refresh(manual: true),
-                                          icon: const Icon(Icons.refresh),
-                                        ),
-                                ),
-                                SwitchListTile(
-                                  title: const Text('Hide amounts'),
-                                  value: hidden,
-                                  onChanged: (v) => setState(() => hidden = v),
-                                ),
-                                const ListTile(
-                                  leading: Icon(Icons.offline_pin_outlined),
-                                  title: Text('Stored on this device'),
-                                  subtitle: Text(
-                                    'Works offline. No account or cloud sync. Exported CSV files include all amounts and notes, even when hidden.',
-                                  ),
-                                ),
-                              ],
-                              if (page == 3) ...report(c),
-                              if (page == 2) ...[
-                                const Text(
-                                  'Tap a category to set its monthly limit. Alerts start at 80%.',
-                                ),
-                                for (final cat in expenses) budget(c, cat),
-                              ],
-                              if (page == 0) ...[
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(child: heading('Recent activity')),
-                                    TextButton(
-                                      onPressed: () {
-                                        resetFilters();
-                                        go(1);
-                                      },
-                                      child: const Text('View all'),
-                                    ),
-                                  ],
-                                ),
-                                ...transactions(c, data.rows.take(5)),
-                              ],
-                              if (page == 1) ...activity(c),
-                            ],
-                          ),
-                        ),
-                      ],
                     ),
                   ),
                 ),
-              ),
-        floatingActionButton: ready && page == 1
-            ? FloatingActionButton(
-                onPressed: () => edit(c),
-                backgroundColor: gold,
-                child: const Icon(Icons.add),
-              )
-            : null,
-        bottomNavigationBar: !ready
-            ? null
-            : NavigationBar(
-                selectedIndex: page,
-                onDestinationSelected: go,
-                indicatorColor: gold,
-                backgroundColor: Colors.white,
-                destinations: const [
-                  NavigationDestination(
-                    selectedIcon: Icon(Icons.home_rounded),
-                    icon: Icon(Icons.home_outlined),
-                    label: 'Home',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.receipt_long_outlined),
-                    label: 'Activity',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.pie_chart_outline),
-                    label: 'Budgets',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.bar_chart_rounded),
-                    label: 'Reports',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    label: 'Settings',
-                  ),
-                ],
-              ),
+          floatingActionButton: ready && page == 1
+              ? FloatingActionButton(
+                  onPressed: () => edit(c),
+                  backgroundColor: gold,
+                  child: const Icon(Icons.add),
+                )
+              : null,
+          bottomNavigationBar: !ready
+              ? null
+              : NavigationBar(
+                  selectedIndex: page,
+                  onDestinationSelected: go,
+                  indicatorColor: gold,
+                  backgroundColor: Colors.white,
+                  destinations: const [
+                    NavigationDestination(
+                      selectedIcon: Icon(Icons.home_rounded),
+                      icon: Icon(Icons.home_outlined),
+                      label: 'Home',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.receipt_long_outlined),
+                      label: 'Activity',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.pie_chart_outline),
+                      label: 'Budgets',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.bar_chart_rounded),
+                      label: 'Reports',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.settings_outlined),
+                      label: 'Settings',
+                    ),
+                  ],
+                ),
+        ),
       ),
     ),
   );
