@@ -28,7 +28,7 @@ String decimal(int n) =>
 class Entry {
   final int? id;
   final int amount;
-  final String category, date, note, currency;
+  final String category, date, note, currency, items;
   const Entry(
     this.amount,
     this.category,
@@ -36,6 +36,7 @@ class Entry {
     this.note, [
     this.id,
     this.currency = 'KES',
+    this.items = '',
   ]);
   Map<String, Object?> get row => {
     'amount': amount,
@@ -43,6 +44,7 @@ class Entry {
     'date': date,
     'note': note,
     'currency': currency,
+    'items': items,
   };
 }
 
@@ -69,8 +71,13 @@ class Ledger {
     await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 4,
+        version: 5,
         onUpgrade: (db, old, _) async {
+          if (old < 5) {
+            await db.execute(
+              "ALTER TABLE entries ADD COLUMN items TEXT NOT NULL DEFAULT ''",
+            );
+          }
           if (old < 4) await createBills(db);
           if (old < 3) await createPlans(db);
           if (old < 2) {
@@ -88,7 +95,7 @@ class Ledger {
           await createBills(db);
           await createPlans(db);
           await db.execute(
-            'CREATE TABLE entries(id INTEGER PRIMARY KEY, amount INTEGER NOT NULL CHECK(amount!=0), category TEXT NOT NULL,date TEXT NOT NULL,note TEXT NOT NULL,currency TEXT NOT NULL)',
+            'CREATE TABLE entries(id INTEGER PRIMARY KEY, amount INTEGER NOT NULL CHECK(amount!=0), category TEXT NOT NULL,date TEXT NOT NULL,note TEXT NOT NULL,currency TEXT NOT NULL,items TEXT NOT NULL DEFAULT \'\')',
           );
           await db.execute(
             'CREATE TABLE limits(month TEXT,category TEXT,cap INTEGER NOT NULL CHECK(cap>0),currency TEXT NOT NULL,PRIMARY KEY(month,category))',
@@ -109,6 +116,7 @@ class Ledger {
         r['note'] as String,
         r['id'] as int,
         r['currency'] as String,
+        r['items'] as String,
       ),
   ];
   Future<void> save(Entry e) async {
