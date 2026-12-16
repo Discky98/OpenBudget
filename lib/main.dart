@@ -9,22 +9,74 @@ import 'package:sqflite/sqflite.dart';
 import 'ledger.dart';
 import 'editor.dart';
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  try {
-    final ledger = await Ledger.open(databaseFactory, 'openbudget.db');
-    runApp(BudgetApp(ledger));
-  } catch (_) {
-    runApp(
-      const MaterialApp(
+void main() => runApp(const Launch());
+
+class Launch extends StatefulWidget {
+  const Launch({super.key});
+  @override
+  State<Launch> createState() => _LaunchState();
+}
+
+class _LaunchState extends State<Launch> {
+  late Future<Ledger> storage = open();
+  Future<Ledger> open() => Ledger.open(databaseFactory, 'openbudget.db');
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Ledger>(
+    future: storage,
+    builder: (_, snapshot) {
+      if (snapshot.hasData) return BudgetApp(snapshot.requireData);
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: budgetTheme,
         home: Scaffold(
+          backgroundColor: const Color(0xff261b68),
           body: Center(
-            child: Text('Unable to open local storage. Restart to retry.'),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(25),
+                    child: Image.asset(
+                      'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png',
+                      width: 96,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'OpenBudget',
+                    style: display.copyWith(color: Colors.white, fontSize: 32),
+                  ),
+                  const SizedBox(height: 24),
+                  if (snapshot.connectionState == ConnectionState.done) ...[
+                    const Text(
+                      'Unable to open local storage.',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.tonal(
+                      onPressed: () => setState(() => storage = open()),
+                      child: const Text('Retry'),
+                    ),
+                  ] else
+                    const SizedBox(
+                      width: 84,
+                      child: LinearProgressIndicator(
+                        color: gold,
+                        backgroundColor: Colors.white24,
+                        semanticsLabel: 'Opening local storage',
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
-      ),
-    );
-  }
+      );
+    },
+  );
 }
 
 const icons = [
