@@ -113,7 +113,146 @@ class _BudgetState extends State<BudgetApp> {
   List<Entry> all = [];
   Map<String, int> limits = {};
   Map<String, String> prefs = {};
-  String query = '', filter = 'All';
+
+  final search = TextEditingController();
+  final searchFocus = FocusNode();
+  String get query => search.text.trim().toLowerCase();
+  String filter = 'All', sort = 'Newest', category = 'All categories';
+  bool get filtering =>
+      page == 1 &&
+      (query.isNotEmpty || filter != 'All' || category != 'All categories');
+  void resetFilters() {
+    search.clear();
+    filter = 'All';
+    category = 'All categories';
+    sort = 'Newest';
+  }
+
+  @override
+  void dispose() {
+    search.dispose();
+    searchFocus.dispose();
+    super.dispose();
+  }
+
+  List<Widget> activity(BuildContext c) {
+    final rows = data.rows
+        .where(
+          (e) =>
+              (filter == 'All' || (filter == 'Income') == (e.amount > 0)) &&
+              (category == 'All categories' || category == e.category) &&
+              '${e.note} ${e.category}'.toLowerCase().contains(query),
+        )
+        .toList();
+    if (sort == 'Oldest') return activityList(c, rows.reversed.toList());
+    if (sort == 'Largest' || sort == 'Smallest') {
+      rows.sort((a, b) {
+        final byAmount = a.amount.abs().compareTo(b.amount.abs());
+        return byAmount == 0
+            ? b.id!.compareTo(a.id!)
+            : sort == 'Largest'
+            ? -byAmount
+            : byAmount;
+      });
+    }
+    return activityList(c, rows);
+  }
+
+  List<Widget> activityList(BuildContext c, List<Entry> rows) => [
+    TextField(
+      controller: search,
+      focusNode: searchFocus,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        prefixIcon: const Icon(Icons.search),
+        hintText: 'Search notes or categories',
+        suffixIcon: search.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear search',
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(search.clear),
+              ),
+      ),
+      onChanged: (_) => setState(() {}),
+    ),
+    const SizedBox(height: 8),
+    Wrap(
+      spacing: 6,
+      children: [
+        for (final f in ['All', 'Income', 'Expenses'])
+          ChoiceChip(
+            label: Text(f),
+            selected: filter == f,
+            onSelected: (_) => setState(() {
+              filter = f;
+              category = 'All categories';
+            }),
+          ),
+      ],
+    ),
+    Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      children: [
+        PopupMenuButton<String>(
+          tooltip: 'Choose category',
+          initialValue: category,
+          onSelected: (v) => setState(() => category = v),
+          itemBuilder: (_) => [
+            for (final v in {
+              'All categories',
+              if (filter != 'Income') ...expenses,
+              if (filter != 'Expenses') ...incomes,
+            })
+              PopupMenuItem(value: v, child: Text(v)),
+          ],
+          child: menuLabel(Icons.tune, category),
+        ),
+        PopupMenuButton<String>(
+          tooltip: 'Sort activity',
+          initialValue: sort,
+          onSelected: (v) => setState(() => sort = v),
+          itemBuilder: (_) => [
+            for (final v in ['Newest', 'Oldest', 'Largest', 'Smallest'])
+              PopupMenuItem(value: v, child: Text(v)),
+          ],
+          child: menuLabel(Icons.sort, sort),
+        ),
+      ],
+    ),
+    Row(
+      children: [
+        Expanded(
+          child: Text(
+            '${rows.length} ${rows.length == 1 ? "entry" : "entries"} · Net ${money(rows.fold<int>(0, (n, e) => n + e.amount))}',
+            style: const TextStyle(color: muted, fontWeight: FontWeight.w600),
+          ),
+        ),
+        if (filtering || sort != 'Newest')
+          TextButton(
+            onPressed: () => setState(resetFilters),
+            child: const Text('Reset'),
+          ),
+      ],
+    ),
+    const SizedBox(height: 10),
+    ...transactions(c, rows),
+  ];
+  Widget menuLabel(IconData icon, String title) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 14),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: purple, size: 19),
+        const SizedBox(width: 6),
+        Text(
+          title,
+          style: const TextStyle(color: purple, fontWeight: FontWeight.bold),
+        ),
+        const Icon(Icons.expand_more, size: 18, color: purple),
+      ],
+    ),
+  );
   Map<int, Entry> originals = {};
   Map<String, (int, String)> caps = {};
   Rates rates = initialRates;
@@ -213,8 +352,7 @@ class _BudgetState extends State<BudgetApp> {
 
   void go(int i) => setState(() {
     page = i;
-    query = '';
-    filter = 'All';
+    searchFocus.unfocus();
   });
   Future<void> edit(BuildContext c, {Entry? entry, bool income = false}) async {
     final result = await Navigator.push<Entry>(
@@ -393,52 +531,17 @@ class _BudgetState extends State<BudgetApp> {
                                   children: [
                                     Expanded(child: heading('Recent activity')),
                                     TextButton(
-                                      onPressed: () => go(1),
+                                      onPressed: () {
+                                        resetFilters();
+                                        go(1);
+                                      },
                                       child: const Text('View all'),
                                     ),
                                   ],
                                 ),
                                 ...transactions(c, data.rows.take(5)),
                               ],
-                              if (page == 1) ...[
-                                TextField(
-                                  decoration: const InputDecoration(
-                                    prefixIcon: Icon(Icons.search),
-                                    hintText: 'Search notes or categories',
-                                  ),
-                                  onChanged: (v) => setState(
-                                    () => query = v.toLowerCase().trim(),
-                                  ),
-                                ),
-                                Wrap(
-                                  spacing: 6,
-                                  children: [
-                                    for (final f in [
-                                      'All',
-                                      'Income',
-                                      'Expenses',
-                                    ])
-                                      ChoiceChip(
-                                        label: Text(f),
-                                        selected: filter == f,
-                                        onSelected: (_) =>
-                                            setState(() => filter = f),
-                                      ),
-                                  ],
-                                ),
-                                ...transactions(
-                                  c,
-                                  data.rows.where(
-                                    (e) =>
-                                        (filter == 'All' ||
-                                            (filter == 'Income') ==
-                                                (e.amount > 0)) &&
-                                        '${e.note} ${e.category}'
-                                            .toLowerCase()
-                                            .contains(query),
-                                  ),
-                                ),
-                              ],
+                              if (page == 1) ...activity(c),
                             ],
                           ),
                         ),
@@ -830,7 +933,11 @@ class _BudgetState extends State<BudgetApp> {
                       tooltip: privacy ? 'Toggle amounts' : 'Search',
                       onPressed: privacy
                           ? () => setState(() => hidden = !hidden)
-                          : () => go(1),
+                          : () {
+                              resetFilters();
+                              go(1);
+                              searchFocus.requestFocus();
+                            },
                       icon: Icon(
                         privacy
                             ? (hidden
@@ -951,18 +1058,18 @@ class _BudgetState extends State<BudgetApp> {
               ),
               const SizedBox(height: 12),
               Text(
-                query.isEmpty ? 'No transactions yet' : 'No matches',
+                !filtering ? 'No transactions yet' : 'No matches',
                 style: display.copyWith(fontSize: 18),
               ),
               const SizedBox(height: 5),
               Text(
-                query.isEmpty
+                !filtering
                     ? 'Add an income or expense to get started.'
-                    : 'Try a different note or category.',
+                    : 'Try another search or reset the filters.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: muted),
               ),
-              if (query.isEmpty)
+              if (!filtering)
                 TextButton.icon(
                   onPressed: () => edit(c),
                   icon: const Icon(Icons.add),
