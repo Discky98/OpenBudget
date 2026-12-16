@@ -585,6 +585,16 @@ class _BudgetState extends State<BudgetApp> {
                                   const Text(
                                     'Tap a category to set its monthly limit. Alerts start at 80%.',
                                   ),
+                                  if (month != '1900-01')
+                                    TextButton.icon(
+                                      onPressed: () => copyLimits(c),
+                                      icon: const Icon(
+                                        Icons.content_copy_rounded,
+                                      ),
+                                      label: const Text(
+                                        'Copy last month’s limits',
+                                      ),
+                                    ),
                                   for (final cat in expenses) budget(c, cat),
                                 ],
                                 if (page == 0) ...[
@@ -785,6 +795,39 @@ class _BudgetState extends State<BudgetApp> {
           ),
         ),
     ];
+  }
+
+  Future<void> copyLimits(BuildContext c) async {
+    final from = DateTime(date.year, date.month - 1), target = month;
+    final confirmed = await showDialog<bool>(
+      context: c,
+      builder: (dialog) => AlertDialog(
+        title: Text('Copy limits from ${DateFormat.yMMMM().format(from)}?'),
+        content: Text(
+          'Fill missing limits for ${DateFormat.yMMMM().format(date)}. Existing limits stay unchanged.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Copy limits'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await reload(() async {
+      final count = await widget.db.copyMissingLimits(period(from), target);
+      if (mounted)
+        message(
+          count == 0
+              ? 'No new limits to copy.'
+              : 'Copied $count ${count == 1 ? "limit" : "limits"}.',
+        );
+    });
   }
 
   Widget budget(BuildContext c, String cat) {

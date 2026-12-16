@@ -122,6 +122,17 @@ class Ledger {
     ))
       row['category'] as String: (row['cap'] as int, row['currency'] as String),
   };
+  Future<int> copyMissingLimits(
+    String source,
+    String target,
+  ) => db.transaction((tx) async {
+    await tx.execute(
+      'INSERT OR IGNORE INTO limits(month,category,cap,currency) SELECT ?,category,cap,currency FROM limits WHERE month=?',
+      [target, source],
+    );
+    return Sqflite.firstIntValue(await tx.rawQuery('SELECT changes()')) ?? 0;
+  });
+
   Future<void> limit(
     String month,
     String category,
