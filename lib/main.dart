@@ -1,3 +1,4 @@
+import 'plans.dart';
 import 'skeleton.dart';
 import 'rates.dart';
 import 'style.dart';
@@ -599,6 +600,26 @@ class _BudgetState extends State<BudgetApp> {
                                 ],
                                 if (page == 0) ...[
                                   Row(
+                                    children: [
+                                      Expanded(
+                                        child: shortcut(
+                                          Icons.savings_outlined,
+                                          'Goals',
+                                          () => Navigator.push(
+                                            c,
+                                            MaterialPageRoute(
+                                              builder: (_) => PlanBook(
+                                                widget.db,
+                                                code,
+                                                hidden,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Row(
                                     mainAxisAlignment:
                                         MainAxisAlignment.spaceBetween,
                                     children: [
@@ -1012,6 +1033,23 @@ class _BudgetState extends State<BudgetApp> {
     changeMonth(next);
   }
 
+  Widget shortcut(IconData icon, String label, VoidCallback open) => TextButton(
+    onPressed: open,
+    style: TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+    ),
+    child: Column(
+      children: [
+        CircleAvatar(
+          backgroundColor: const Color(0xffeae6ff),
+          foregroundColor: purple,
+          child: Icon(icon, size: 21),
+        ),
+        const SizedBox(height: 4),
+        Text(label),
+      ],
+    ),
+  );
   Widget heading(String title) => Text(
     title,
     style: display.copyWith(
