@@ -1,4 +1,5 @@
 import 'unusual.dart';
+import 'receipt.dart';
 import 'bills.dart';
 import 'plans.dart';
 import 'skeleton.dart';
@@ -380,7 +381,29 @@ class _BudgetState extends State<BudgetApp> {
     page = i;
     searchFocus.unfocus();
   });
-  Future<void> edit(BuildContext c, {Entry? entry, bool income = false}) async {
+  bool scanning = false;
+  Future<void> scan(BuildContext c) async {
+    if (scanning) return;
+    setState(() => scanning = true);
+    Receipt? receipt;
+    try {
+      receipt = await captureReceipt(c);
+    } catch (_) {
+      message(
+        'Unable to read receipt. Check permissions or try a clearer photo.',
+      );
+    } finally {
+      if (mounted) setState(() => scanning = false);
+    }
+    if (receipt != null && c.mounted) await edit(c, receipt: receipt);
+  }
+
+  Future<void> edit(
+    BuildContext c, {
+    Entry? entry,
+    bool income = false,
+    Receipt? receipt,
+  }) async {
     final result = await Navigator.push<Entry>(
       c,
       MaterialPageRoute(
@@ -389,6 +412,7 @@ class _BudgetState extends State<BudgetApp> {
           income,
           date,
           originals[entry?.id]?.currency ?? code,
+          receipt: receipt,
         ),
       ),
     );
@@ -416,6 +440,7 @@ class _BudgetState extends State<BudgetApp> {
                         original.note,
                         null,
                         original.currency,
+                        original.items,
                       ),
                     ),
                   );
@@ -663,6 +688,13 @@ class _BudgetState extends State<BudgetApp> {
                                       ),
                                   Row(
                                     children: [
+                                      Expanded(
+                                        child: shortcut(
+                                          Icons.document_scanner_outlined,
+                                          scanning ? 'Reading...' : 'Scan',
+                                          () => scan(c),
+                                        ),
+                                      ),
                                       Expanded(
                                         child: shortcut(
                                           Icons.event_repeat_outlined,
