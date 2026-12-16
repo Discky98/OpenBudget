@@ -380,7 +380,36 @@ class _BudgetState extends State<BudgetApp> {
     );
     if (result == null || !mounted) return;
     if (result.amount == 0) {
-      await reload(() => widget.db.remove(result.id!));
+      final original = originals[result.id]!;
+      await reload(() async {
+        await widget.db.remove(result.id!);
+        if (!mounted) return;
+        messenger.currentState
+          ?..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: const Text('Transaction deleted'),
+              duration: const Duration(seconds: 7),
+              action: SnackBarAction(
+                label: 'Undo',
+                onPressed: () {
+                  reload(
+                    () => widget.db.save(
+                      Entry(
+                        original.amount,
+                        original.category,
+                        original.date,
+                        original.note,
+                        null,
+                        original.currency,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          );
+      });
       return;
     }
     date = DateTime.parse(result.date);
