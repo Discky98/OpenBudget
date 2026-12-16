@@ -1,3 +1,4 @@
+import 'unusual.dart';
 import 'plans.dart';
 import 'skeleton.dart';
 import 'rates.dart';
@@ -599,6 +600,55 @@ class _BudgetState extends State<BudgetApp> {
                                   for (final cat in expenses) budget(c, cat),
                                 ],
                                 if (page == 0) ...[
+                                  if (month == period(DateTime.now()))
+                                    for (final alert in unusualSpending(
+                                      all,
+                                      DateTime.now(),
+                                    ))
+                                      Card(
+                                        child: ListTile(
+                                          leading: const Icon(
+                                            Icons.trending_up,
+                                            color: purple,
+                                          ),
+                                          title: Text(
+                                            '${alert.category} is up this week',
+                                          ),
+                                          subtitle: Text(
+                                            '${money(alert.current)} so far vs ${money(alert.usual)} per active week over the last four weeks (includes ${alert.weeks} active weeks). Tap to review.',
+                                          ),
+                                          trailing: const Icon(
+                                            Icons.chevron_right,
+                                          ),
+                                          onTap: () => showModalBottomSheet<void>(
+                                            context: c,
+                                            useSafeArea: true,
+                                            showDragHandle: true,
+                                            builder: (sheet) => SafeArea(
+                                              child: ListView(
+                                                shrinkWrap: true,
+                                                padding: const EdgeInsets.all(
+                                                  16,
+                                                ),
+                                                children: [
+                                                  heading(
+                                                    'Review ${alert.category}',
+                                                  ),
+                                                  const Text(
+                                                    'This week since Monday · Tap a transaction to check or edit it.',
+                                                  ),
+                                                  for (final e in alert.entries)
+                                                    tile(
+                                                      c,
+                                                      e,
+                                                      closeSheet: true,
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                   Row(
                                     children: [
                                       Expanded(
@@ -1261,7 +1311,7 @@ class _BudgetState extends State<BudgetApp> {
       ),
     for (final e in rows) tile(c, e),
   ];
-  Widget tile(BuildContext c, Entry e) {
+  Widget tile(BuildContext c, Entry e, {bool closeSheet = false}) {
     final i = expenses.indexOf(e.category);
     final color = e.amount > 0 ? const Color(0xff007856) : colors[i];
     return Card(
@@ -1269,7 +1319,11 @@ class _BudgetState extends State<BudgetApp> {
       elevation: 0,
       child: ListTile(
         visualDensity: VisualDensity.comfortable,
-        onTap: () => edit(c, entry: e),
+        onTap: () {
+          final navigator = Navigator.of(c);
+          if (closeSheet) navigator.pop();
+          edit(c, entry: e);
+        },
         leading: CircleAvatar(
           backgroundColor: color.withAlpha(26),
           foregroundColor: color,
