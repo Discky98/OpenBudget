@@ -39,6 +39,19 @@ Switch tabs to return to where you were reading. Tap the active tab again to jum
 
 The eye control and **Settings → Hide amounts** remember your choice across launches. Editing still shows amounts. When amounts are hidden, CSV export asks for confirmation because the file contains amounts and notes. SQLite uses app-private storage without application-level encryption. There is no cloud sync or restore. Save exports securely before uninstalling.
 
+## Planning and receipt tools
+
+Use the four shortcuts on Home. Select TZS or another currency in Settings before creating a plan. Existing plans keep their original currency.
+
+- **Goals** records contributions without moving money. Set a target and deadline. After one elapsed day with a contribution, the estimated finish uses your daily average since creation. Expand History to review or correct contributions.
+- **Bills** prepares one entry at a time, weekly, monthly, quarterly or yearly. Choose a reminder 1, 2, 3 or 7 days ahead. Review and save to post an entry, skip it or stop the schedule. A savings entry here is a ledger transaction and does not update Goals.
+- **Scan** takes a photo or reads a selected image on the device. Review the merchant, date, amount, category and item text. Numeric dates use year-first or day-first order. Missing dates default to today. Item recognition depends on layout. Verify the currency before saving. Item text remains in the editor and is excluded from the monthly CSV.
+- **Loans** tracks money owed in either direction. Enter the principal, optional annual simple interest, number of monthly installments and first due date. Payments reduce the earliest unpaid installment first. The schedule uses fixed interest for the full term. It does not model compounding, fees or early payoff discounts. Recording repayments and savings leaves your cash ledger unchanged.
+
+Allow device notifications for the next outstanding bill or installment. Loans use a two-day lead. The operating system controls delivery. Review overdue entries in the app. This software does not move funds.
+
+Home highlights current-week expense categories at least 50% above the average of the previous four weeks with spending in that category. At least two of those weeks must have activity. Tap an alert to review the underlying entries.
+
 ## Neon-compatible development database
 
 The optional mock uses PGlite to run PostgreSQL in memory. It never reads the mobile ledger. Use Node.js 22 or newer.
