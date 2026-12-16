@@ -304,12 +304,13 @@ class _BudgetState extends State<BudgetApp> {
                                 onPressed: () => move(-1),
                                 icon: const Icon(Icons.chevron_left),
                               ),
-                              TextButton(
-                                onPressed: () {
-                                  date = DateTime.now();
-                                  reload();
-                                },
-                                child: Text(DateFormat.yMMMM().format(date)),
+                              Flexible(
+                                child: TextButton.icon(
+                                  onPressed: () => pickMonth(c),
+                                  icon: const Icon(Icons.expand_more, size: 18),
+                                  iconAlignment: IconAlignment.end,
+                                  label: Text(DateFormat.yMMMM().format(date)),
+                                ),
                               ),
                               IconButton(
                                 tooltip: 'Next month',
@@ -669,11 +670,101 @@ class _BudgetState extends State<BudgetApp> {
     );
   }
 
+  Future<void> pickMonth(BuildContext c) async {
+    var year = date.year;
+    final selected = await showModalBottomSheet<DateTime>(
+      context: c,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (sheet) => StatefulBuilder(
+        builder: (context, update) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    IconButton(
+                      tooltip: 'Previous year',
+                      onPressed: year > 1900
+                          ? () => update(() => year--)
+                          : null,
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    DropdownButton<int>(
+                      value: year,
+                      menuMaxHeight: 320,
+                      style: display.copyWith(fontSize: 22),
+                      items: [
+                        for (var y = 1900; y <= 2200; y++)
+                          DropdownMenuItem(value: y, child: Text('$y')),
+                      ],
+                      onChanged: (y) => update(() => year = y!),
+                    ),
+                    IconButton(
+                      tooltip: 'Next year',
+                      onPressed: year < 2200
+                          ? () => update(() => year++)
+                          : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+                for (var r = 0; r < 4; r++)
+                  Row(
+                    children: [
+                      for (var i = r * 3 + 1; i <= r * 3 + 3; i++)
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: FilledButton.tonal(
+                              style: FilledButton.styleFrom(
+                                backgroundColor:
+                                    date.year == year && date.month == i
+                                    ? gold
+                                    : null,
+                                foregroundColor: ink,
+                                padding: EdgeInsets.zero,
+                              ),
+                              onPressed: () =>
+                                  Navigator.pop(sheet, DateTime(year, i)),
+                              child: Text(
+                                DateFormat.MMM().format(DateTime(year, i)),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                TextButton.icon(
+                  onPressed: () => Navigator.pop(sheet, DateTime.now()),
+                  icon: const Icon(Icons.today),
+                  label: const Text('This month'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (mounted && selected != null) changeMonth(selected);
+  }
+
+  void changeMonth(DateTime next) {
+    if (period(next) == month) return;
+    setState(() {
+      date = next;
+      ready = false;
+    });
+    reload();
+  }
+
   void move(int by) {
     final next = DateTime(date.year, date.month + by);
     if (next.year < 1900 || next.year > 2200) return;
-    date = next;
-    reload();
+    changeMonth(next);
   }
 
   Widget heading(String title) => Text(
