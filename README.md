@@ -2,6 +2,8 @@
 
 Personal finance tracker for Android and iOS built with Flutter and SQLite. The app starts with an empty local ledger and works offline.
 
+[Software requirements](docs/SRS.md) · [Software design](docs/SDD.md)
+
 ## Run
 
 Use Flutter with Dart 3.11 or newer. Connect an Android device or start an emulator. An iOS build requires macOS and Xcode.
@@ -21,15 +23,21 @@ The local release build uses the development signing key. Configure your own pro
 
 ## Everyday use
 
+OpenBudget shows its logo while opening local storage, then a dashboard outline while reading the ledger. On fast devices these can pass quickly. If storage fails, check free space and tap **Retry**.
+
+Switch tabs to return to where you were reading. Tap the active tab again to jump to the top. Android Back returns from a secondary tab to Home after closing any open editor, menu or keyboard.
+
+
 - **Settings** lets you switch between 49 currencies at any time. New entries use the selected currency. Existing entries and limits retain their original denominations when edited. Older databases inherit the previous currency or KES.
 - The app downloads a public USD rate table from [Currency API](https://github.com/fawazahmed0/exchange-api) on launch or manual refresh. The request includes no transaction data. Settings shows the rate date. Offline, the last valid snapshot or a bundled snapshot from 2026-12-14 is used.
 - Converted balances and reports are estimates using the same rates across all months. They can change on refresh. Inputs allow two decimals for all currencies. CSV uses six decimal places to retain small converted amounts.
-- **Home** shows the sum of all recorded transactions, including future dates. The income and spending cards follow the selected month. Tap the month to return to today.
-- **Activity** filters by type and searches notes and categories. Tap an entry to edit or delete it.
-- **Budgets** sets a category limit for the selected month. Alerts appear inside the app at 80%, at the limit and above it.
-- **Reports** compares spending with the preceding month and shows net cash flow, savings rate and category shares. Use the share sheet to export that month's records.
+- **Home** shows the sum of all recorded transactions, including future dates. The income and spending cards follow the selected month. Use the arrows to move one month, or tap the month name to choose a year and month. Select **This month** to return to the current period.
+- **Activity** combines note search, income or expense filters and categories. Tap **Newest** to change the order. Largest and smallest compare absolute amounts. The count and net follow the filters. Tap **Reset** to clear them. The Home search icon opens a fresh search.
+- **Repeat an entry** by tapping it and choosing the copy icon. Check the new date, amount and note, then save. This makes one additional transaction in the original currency. For a deletion, confirm the trash action and tap **Undo** in the message if needed.
+- **Budgets** sets a category limit for the selected month. Alerts appear inside the app at 80%, at the limit and above it. Tap **Copy last month’s limits** to fill only missing categories from the previous month.
+- **Reports** compares spending with the preceding month and shows net cash flow, savings rate and category shares. Tap a category bar to open the expenses behind it. Use the share sheet to export that month's records.
 
-The eye control hides amounts on the dashboard for the current session. Editing and CSV export still expose values. SQLite uses app-private storage without application-level encryption. There is no cloud sync or restore. Save exports securely before uninstalling.
+The eye control and **Settings → Hide amounts** remember your choice across launches. Editing still shows amounts. When amounts are hidden, CSV export asks for confirmation because the file contains amounts and notes. SQLite uses app-private storage without application-level encryption. There is no cloud sync or restore. Save exports securely before uninstalling.
 
 ## Neon-compatible development database
 
