@@ -1,3 +1,4 @@
+import 'skeleton.dart';
 import 'rates.dart';
 import 'style.dart';
 import 'dart:convert';
@@ -117,6 +118,7 @@ class _BudgetState extends State<BudgetApp> {
   Map<String, (int, String)> caps = {};
   Rates rates = initialRates;
   bool updating = false;
+  bool failed = false;
   bool ready = false, hidden = false;
   String get code => prefs['currency'] ?? 'KES';
   String money(int n) => hidden
@@ -200,6 +202,11 @@ class _BudgetState extends State<BudgetApp> {
         ready = true;
       });
     } catch (_) {
+      if (!mounted) return;
+      if (!ready) {
+        setState(() => failed = true);
+        return;
+      }
       message('Storage error. Check available space and try again.');
     }
   }
@@ -244,7 +251,23 @@ class _BudgetState extends State<BudgetApp> {
     home: Builder(
       builder: (c) => Scaffold(
         body: !ready
-            ? const Center(child: CircularProgressIndicator())
+            ? failed
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('Could not load your budget.'),
+                          FilledButton(
+                            onPressed: () {
+                              setState(() => failed = false);
+                              reload();
+                            },
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : const BudgetSkeleton()
             : SafeArea(
                 top: false,
                 child: Center(
@@ -423,42 +446,44 @@ class _BudgetState extends State<BudgetApp> {
                   ),
                 ),
               ),
-        floatingActionButton: page == 1
+        floatingActionButton: ready && page == 1
             ? FloatingActionButton(
                 onPressed: () => edit(c),
                 backgroundColor: gold,
                 child: const Icon(Icons.add),
               )
             : null,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: page,
-          onDestinationSelected: go,
-          indicatorColor: gold,
-          backgroundColor: Colors.white,
-          destinations: const [
-            NavigationDestination(
-              selectedIcon: Icon(Icons.home_rounded),
-              icon: Icon(Icons.home_outlined),
-              label: 'Home',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              label: 'Activity',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.pie_chart_outline),
-              label: 'Budgets',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.bar_chart_rounded),
-              label: 'Reports',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              label: 'Settings',
-            ),
-          ],
-        ),
+        bottomNavigationBar: !ready
+            ? null
+            : NavigationBar(
+                selectedIndex: page,
+                onDestinationSelected: go,
+                indicatorColor: gold,
+                backgroundColor: Colors.white,
+                destinations: const [
+                  NavigationDestination(
+                    selectedIcon: Icon(Icons.home_rounded),
+                    icon: Icon(Icons.home_outlined),
+                    label: 'Home',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.receipt_long_outlined),
+                    label: 'Activity',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.pie_chart_outline),
+                    label: 'Budgets',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.bar_chart_rounded),
+                    label: 'Reports',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.settings_outlined),
+                    label: 'Settings',
+                  ),
+                ],
+              ),
       ),
     ),
   );
