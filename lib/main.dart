@@ -264,7 +264,10 @@ class _BudgetState extends State<BudgetApp> {
   Rates rates = initialRates;
   bool updating = false;
   bool failed = false;
-  bool ready = false, hidden = false;
+  bool ready = false;
+  bool get hidden => prefs['hidden'] == 'true';
+  Future<void> hideAmounts(bool value) =>
+      reload(() => widget.db.set('hidden', value.toString()));
   String get code => prefs['currency'] ?? 'KES';
   String money(int n) => hidden
       ? '••••'
@@ -538,8 +541,7 @@ class _BudgetState extends State<BudgetApp> {
                                   SwitchListTile(
                                     title: const Text('Hide amounts'),
                                     value: hidden,
-                                    onChanged: (v) =>
-                                        setState(() => hidden = v),
+                                    onChanged: (v) => hideAmounts(v),
                                   ),
                                   const ListTile(
                                     leading: Icon(Icons.offline_pin_outlined),
@@ -677,6 +679,28 @@ class _BudgetState extends State<BudgetApp> {
             icon: const Icon(Icons.ios_share),
             label: const Text('Export month as CSV'),
             onPressed: () async {
+              if (hidden) {
+                final proceed = await showDialog<bool>(
+                  context: ctx,
+                  builder: (dialog) => AlertDialog(
+                    title: const Text('Export visible amounts?'),
+                    content: const Text(
+                      'The CSV includes amounts and notes even while amounts are hidden in OpenBudget.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialog),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(dialog, true),
+                        child: const Text('Continue'),
+                      ),
+                    ],
+                  ),
+                );
+                if (proceed != true || !ctx.mounted) return;
+              }
               final box = ctx.findRenderObject() as RenderBox;
               try {
                 await SharePlus.instance.share(
@@ -977,7 +1001,7 @@ class _BudgetState extends State<BudgetApp> {
                       ),
                       tooltip: privacy ? 'Toggle amounts' : 'Search',
                       onPressed: privacy
-                          ? () => setState(() => hidden = !hidden)
+                          ? () => hideAmounts(!hidden)
                           : () {
                               resetFilters();
                               go(1);
