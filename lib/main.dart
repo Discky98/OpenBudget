@@ -1,4 +1,5 @@
 import 'unusual.dart';
+import 'bills.dart';
 import 'plans.dart';
 import 'skeleton.dart';
 import 'rates.dart';
@@ -318,6 +319,15 @@ class _BudgetState extends State<BudgetApp> {
     await reload(() => widget.db.set('currency', chosen));
   }
 
+  int dueCount = 0;
+  Future<void> openBills(BuildContext c) async {
+    await Navigator.push(
+      c,
+      MaterialPageRoute(builder: (_) => Bills(widget.db, code, hidden)),
+    );
+    if (mounted) await reload();
+  }
+
   int generation = 0;
   Future<void> reload([Future<void> Function()? change]) async {
     try {
@@ -325,7 +335,8 @@ class _BudgetState extends State<BudgetApp> {
       final token = ++generation;
       final a = await widget.db.read(),
           l = await widget.db.originalLimits(month),
-          p = await widget.db.prefs();
+          p = await widget.db.prefs(),
+          schedules = await widget.db.bills();
       final fx = Rates.cached(p['rates']);
       final target = p['currency'] ?? 'KES';
       if (!mounted || token != generation) return;
@@ -349,6 +360,7 @@ class _BudgetState extends State<BudgetApp> {
             item.key: fx.project(item.value.$1, item.value.$2, target),
         };
         prefs = p;
+        dueCount = schedules.where((b) => b.upcoming).length;
         ready = true;
       });
     } catch (_) {
@@ -651,6 +663,15 @@ class _BudgetState extends State<BudgetApp> {
                                       ),
                                   Row(
                                     children: [
+                                      Expanded(
+                                        child: shortcut(
+                                          Icons.event_repeat_outlined,
+                                          dueCount == 0
+                                              ? 'Bills'
+                                              : 'Bills ($dueCount)',
+                                          () => openBills(c),
+                                        ),
+                                      ),
                                       Expanded(
                                         child: shortcut(
                                           Icons.savings_outlined,

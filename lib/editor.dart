@@ -33,12 +33,12 @@ class _EditorState extends State<Editor> {
       title: Text(
         copying
             ? 'Repeat transaction'
-            : old == null
+            : old?.id == null
             ? 'New transaction'
             : 'Edit transaction',
       ),
       actions: [
-        if (old != null && !copying)
+        if (old?.id != null && !copying)
           IconButton(
             tooltip: 'Repeat transaction',
             icon: const Icon(Icons.copy_rounded),
@@ -47,7 +47,7 @@ class _EditorState extends State<Editor> {
               date = DateTime.now();
             }),
           ),
-        if (old != null && !copying)
+        if (old?.id != null && !copying)
           IconButton(
             tooltip: 'Delete',
             onPressed: () async {
