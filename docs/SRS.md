@@ -29,3 +29,15 @@ OpenBudget helps one person record transactions, plan monthly expenses, and revi
 ## Verification
 
 Run flutter analyze and flutter test. The app and currency suites cover arithmetic, dates, validation, persistence, exports and rate conversion. The journeys suite covers FR02–FR09 in representative flows and QR02 reduced motion. For manual acceptance, launch in airplane mode, simulate unavailable storage and retry, check year boundaries, change text size, restart with masking enabled and inspect an exported test month using fictional data. Record device and OS for each run.
+
+## Planning and capture requirements
+
+| ID | User task | Acceptance check |
+| --- | --- | --- |
+| FR11 | Save for a goal | A TZS 1,500,000 target with TZS 750,000 contributed shows 50%. History, deadline and the projected date survive reopening. Correcting a payment recalculates progress. |
+| FR12 | Prepare a recurring entry | Create a weekly, monthly, quarterly or yearly schedule. Only confirmation posts the draft. Skipping advances once and stopping keeps posted entries. A January 31 anchor returns to March 31 after February. Show upcoming bills in-app and request device notifications. |
+| FR13 | Scan an expense | Capture or choose an image. Extract merchant, numeric date, total and recognizable items locally. Allow corrections or cancellation. Only Save writes the expense. Test on physical devices with permission granted and denied. |
+| FR14 | Investigate unusual spending | With at least two active weeks averaging TZS 20,000 and TZS 75,000 this week, Home must offer the related transactions for review. Exclude future records and income. |
+| FR15 | Track loans | Support both directions, principal, optional fixed annual simple interest, monthly schedule, partial repayments, balance and reminder for the next installment. Full repayment must clear the reminder. |
+
+Goal contributions and loan repayments update their own histories. Neither creates a cash entry. A recurring savings transaction does not automatically update a goal. These tools do not initiate transfers.

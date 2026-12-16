@@ -57,3 +57,16 @@ Rates projects original minor units into millionths of the chosen display curren
 ## Verification and limitations
 
 Run flutter analyze and flutter test from the project root. See test/journeys_test.dart for SQLite and widget journeys. Use build-android.ps1 for split Android packages and macOS with Xcode for iOS validation. Check native launch appearance on physical devices, including Android system splash handling. Large ledgers currently require full reads and in-memory filtering. Profile startup and search before introducing pagination. There is no server recovery path.
+
+## Planning and capture extension · FR11–FR15
+
+SQLite upgrades run inside the database version transition. Version 3 creates plans and payments, version 4 adds bills, version 5 adds item text to entries, and version 6 adds principal, annual rate in basis points, installment count and loan direction to plans. Older goals keep their existing targets. Payments use the original currency in minor units and are checked against the remaining amount in a transaction.
+
+- **Savings.** Estimate days remaining by multiplying elapsed calendar days by remaining amount divided by saved amount and rounding up. No forecast appears before the first elapsed day and positive contribution. Completion uses the last payment date.
+- **Schedules.** The anchor and occurrence index determine the next draft. Calendar repeats clamp to the last valid day. A conditional update of the occurrence index and insertion of the confirmed entry share a transaction to protect against duplicate submissions. Skip performs only the update.
+- **Notifications.** Bills use even notification IDs and loans use odd IDs. Schedule one reminder for the next outstanding occurrence, normally at 09:00 local time converted to UTC when scheduled. Updating a payment replaces the reminder. Stopping or completing cancels it. Delivery is inexact and depends on permissions, OS restrictions and the device clock. Notification text omits amounts and names.
+- **Receipt capture.** Image picker passes a local path through the openbudget/ocr channel to Android ML Kit or iOS Vision. Receipt.parse interprets returned lines. A draft in Editor requires explicit confirmation. Merchant uses the note field and items use a separate text column. Camera cache deletion is best effort. A selected gallery original remains untouched.
+- **Spending.** Compare projected category expenses since Monday through today with the mean of the preceding four calendar weeks that had expenses for that category. Require two active weeks and a ratio of at least 1.5. The review list can span a month boundary.
+- **Loans.** Add rounded simple interest to principal using the annual rate times the term in months divided by twelve. Divide the total into monthly installments and distribute residual minor units to the earliest dates. Apply cumulative payments in chronological installment order. Future interest is fixed at creation. Removing a payment recomputes the schedule.
+
+The goals, bills, receipt, unusual and debt test suites cover calculations, persistence and principal user flows. Verify permission prompts, actual notification delivery, photo orientation and OCR accuracy on Android and iOS devices before distribution.
