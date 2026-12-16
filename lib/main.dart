@@ -665,25 +665,35 @@ class _BudgetState extends State<BudgetApp> {
         ),
       if (total == 0) const Text('No expenses this month.'),
       for (final cat in ranked)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Text(cat),
-                  const Spacer(),
-                  Flexible(flex: 3, child: fit(money(m.spent(cat)), 16)),
-                ],
-              ),
-              const SizedBox(height: 6),
-              LinearProgressIndicator(
-                value: m.spent(cat) / total,
-                color: colors[expenses.indexOf(cat)],
-                minHeight: 10,
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ],
+        InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () {
+            resetFilters();
+            filter = 'Expenses';
+            category = cat;
+            go(1);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Text(cat),
+                    const Icon(Icons.chevron_right, size: 18, color: muted),
+                    const Spacer(),
+                    Flexible(flex: 3, child: fit(money(m.spent(cat)), 16)),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                LinearProgressIndicator(
+                  value: m.spent(cat) / total,
+                  color: colors[expenses.indexOf(cat)],
+                  minHeight: 10,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ],
+            ),
           ),
         ),
     ];
