@@ -821,12 +821,13 @@ class _BudgetState extends State<BudgetApp> {
     if (confirmed != true || !mounted) return;
     await reload(() async {
       final count = await widget.db.copyMissingLimits(period(from), target);
-      if (mounted)
+      if (mounted) {
         message(
           count == 0
               ? 'No new limits to copy.'
               : 'Copied $count ${count == 1 ? "limit" : "limits"}.',
         );
+      }
     });
   }
 
