@@ -14,6 +14,7 @@ class Editor extends StatefulWidget {
 }
 
 class _EditorState extends State<Editor> {
+  bool copying = false;
   late final old = widget.entry;
   late bool income = old == null ? widget.income : old!.amount > 0;
   List<String> get categories => income ? incomes : expenses;
@@ -29,9 +30,24 @@ class _EditorState extends State<Editor> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(old == null ? 'New transaction' : 'Edit transaction'),
+      title: Text(
+        copying
+            ? 'Repeat transaction'
+            : old == null
+            ? 'New transaction'
+            : 'Edit transaction',
+      ),
       actions: [
-        if (old != null)
+        if (old != null && !copying)
+          IconButton(
+            tooltip: 'Repeat transaction',
+            icon: const Icon(Icons.copy_rounded),
+            onPressed: () => setState(() {
+              copying = true;
+              date = DateTime.now();
+            }),
+          ),
+        if (old != null && !copying)
           IconButton(
             tooltip: 'Delete',
             onPressed: () async {
@@ -67,6 +83,13 @@ class _EditorState extends State<Editor> {
       child: ListView(
         padding: const EdgeInsets.all(22),
         children: [
+          if (copying)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 16),
+              child: Text(
+                'Saving creates a new entry. The original stays unchanged.',
+              ),
+            ),
           SegmentedButton<bool>(
             segments: const [
               ButtonSegment(value: false, label: Text('Expense')),
@@ -134,7 +157,7 @@ class _EditorState extends State<Editor> {
                     category,
                     day(date),
                     note.trim(),
-                    old?.id,
+                    copying ? null : old?.id,
                     widget.currency,
                   ),
                 );
