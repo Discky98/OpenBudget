@@ -41,7 +41,7 @@ The eye control and **Settings → Hide amounts** remember your choice across la
 
 ## Planning and receipt tools
 
-Use the four shortcuts on Home. Select TZS or another currency in Settings before creating a plan. Existing plans keep their original currency.
+Tap the menu icon at the top left of any main tab, or swipe right from the left edge. Under **Planning & tools**, open Savings goals, Recurring bills, Debts & loans or Scan receipt. Back returns to your previous tab. The four shortcuts are also available on Home. Select TZS or another currency in Settings before creating a plan. Existing plans keep their original currency.
 
 - **Goals** records contributions without moving money. Set a target and deadline. After one elapsed day with a contribution, the estimated finish uses your daily average since creation. Expand History to review or correct contributions.
 - **Bills** prepares one entry at a time, weekly, monthly, quarterly or yearly. Choose a reminder 1, 2, 3 or 7 days ahead. Review and save to post an entry, skip it or stop the schedule. A savings entry here is a ledger transaction and does not update Goals.
