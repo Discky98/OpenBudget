@@ -706,6 +706,23 @@ class _BudgetState extends State<BudgetApp> {
                                       ),
                                       Expanded(
                                         child: shortcut(
+                                          Icons.handshake_outlined,
+                                          'Loans',
+                                          () => Navigator.push(
+                                            c,
+                                            MaterialPageRoute(
+                                              builder: (_) => PlanBook(
+                                                widget.db,
+                                                code,
+                                                hidden,
+                                                debt: true,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: shortcut(
                                           Icons.savings_outlined,
                                           'Goals',
                                           () => Navigator.push(
