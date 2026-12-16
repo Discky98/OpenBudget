@@ -55,6 +55,10 @@ Future<void> createPlans(Database db) async {
   );
 }
 
+Future<void> createBills(Database db) => db.execute(
+  'CREATE TABLE bills(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,amount INTEGER NOT NULL,category TEXT NOT NULL,currency TEXT NOT NULL,anchor TEXT NOT NULL,cadence TEXT NOT NULL,occurrence INTEGER NOT NULL DEFAULT 0,lead INTEGER NOT NULL)',
+);
+
 class Ledger {
   final Database db;
   Ledger(this.db);
@@ -65,8 +69,9 @@ class Ledger {
     await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onUpgrade: (db, old, _) async {
+          if (old < 4) await createBills(db);
           if (old < 3) await createPlans(db);
           if (old < 2) {
             for (final table in ['entries', 'limits']) {
@@ -80,6 +85,7 @@ class Ledger {
           }
         },
         onCreate: (db, _) async {
+          await createBills(db);
           await createPlans(db);
           await db.execute(
             'CREATE TABLE entries(id INTEGER PRIMARY KEY, amount INTEGER NOT NULL CHECK(amount!=0), category TEXT NOT NULL,date TEXT NOT NULL,note TEXT NOT NULL,currency TEXT NOT NULL)',
